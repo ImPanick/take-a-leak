@@ -17,6 +17,7 @@
   "installDirectory": "take-a-leak",
   "payload": [
     "src/core.mjs",
+    "src/session-presentation.mjs",
     "src/input-mapper.mjs",
     "src/game-api.d.ts",
     "adapters/runtime-adapter-template.mjs",

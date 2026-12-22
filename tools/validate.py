@@ -65,7 +65,7 @@ def main():
                         'failed': 0 if install['passed'] else None, 'skipped': installer_skipped}
     node_version = subprocess.check_output([node, '--version'], text=True).strip()
     report = {
-        'project': 'Take a Leak', 'version': '0.1.0',
+        'project': 'Take a Leak', 'version': json.loads((ROOT / 'package.json').read_text())['version'],
         'checkedAtUtc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'environment': {'os': platform.system(), 'architecture': platform.machine(),
                         'node': node_version, 'python': platform.python_version()},

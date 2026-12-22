@@ -10,10 +10,12 @@ stateDiagram-v2
     idle --> preparing: fresh activate + safe world + capabilities
     preparing --> warmup: native asset ready
     warmup --> streaming: short warmup elapsed
-    streaming --> cooldown: duration elapsed
+    streaming --> ending: sampled duration elapsed / stop stream
+    ending --> cooldown: native end phase elapsed
     preparing --> cooldown: cancel / unsafe / timeout / API error
     warmup --> cooldown: cancel / unsafe / interruption
     streaming --> cooldown: cancel / unsafe / interruption
+    ending --> cooldown: cancel / unsafe / interruption
     cooldown --> idle: cooldown elapsed
     cooldown --> faulted: cleanup failure
     faulted --> cooldown: cleanup succeeds
@@ -40,15 +42,17 @@ Cancellation takes priority across sources, including when its game input could 
 
 ## Mandatory capabilities and resources
 
-Advertise `nativeAnimation`, `localParticles`, and `nonExplicitPresentation` only after verifying the real runtime interface, lawful game access, the mapped native clip, and its presentation. There are no native identifiers in the core. `non_explicit_relief`, `cartoon_arc`, and `clothed_front` are semantic keys, not strings to pass to an engine native.
+Advertise `nativeAnimation`, `stagedAnimation`, `localParticles`, and `nonExplicitPresentation` only after verifying the real runtime interface, lawful game access, mapped start/animated-loop/end segments, and their presentation. A static pose with an emitter does not meet the staged-animation requirement. There are no native identifiers in the core. `non_explicit_relief`, `cartoon_arc`, and `clothed_front` are semantic keys, not strings to pass to an engine native.
 
 `prepareAnimation` queues native asset loading under a session ID and returns immediately. `isAnimationReady` returns true only for that live session. Preparation has a 2.5-second timeout. Async loading must check cancellation/generation tokens before completion; late work must not attach to a dead session.
 
-`startAnimation` uses the already available reviewed in-game animation, preserves the outfit, remains interruptible, and has a bounded native lifetime. `isAnimationPlaying` reports ownership of this exact native task, not just whether the actor is animated. An interruption ends the stream on the next tick. Report failure rather than substituting an unreviewed clip.
+`startAnimation` receives start, loop, and end phases on normal completion, each with an intended phase duration, finite native lifetime, and preserved outfit. Preparation must load all reviewed segments. Keep the owned entry task alive through handoff, animate the loop throughout the sampled duration, and use the bounded end segment. `isAnimationPlaying` reports ownership of this exact task. Interruptions end the stream on the next tick. Report failure rather than substituting an unreviewed clip or static pose. [Presentation details](PRESENTATION.md) cover timing, native sound, and contact effects.
 
-`startStream` creates a local stylized particle emitter for the owned player and session. It uses an opaque clothed-front anchor, a short forward cartoon arc, and the provided color/size/distance hints. It must not expose anatomy, alter clothing, create network effects, or persist decals. World collision/ground placement and coordinate transforms belong in the adapter. No emitter asset or native bone ID is assumed.
+`startStream` creates the local clothed-front cartoon emitter with a hard sampled duration/deadline. `stopStream` idempotently stops the owned emitter before the ending animation. It must not expose anatomy, alter clothing, create network effects, or persist decals. Coordinate transforms and collision tracing along the visible stream belong in the adapter. No emitter asset or native bone ID is assumed. Optional contact overlays are separately owned, localized and finite.
 
 `endSession` is mandatory and idempotent, including after partial starts. It invalidates pending requests, stops owned animation and emitter handles, cancels owned NPC tasks/captions, removes any owned phone props, and releases only this mod's asset references and temporary control changes. Stop only the animation/task still owned by the session. Avoid global task clearing, deleting existing NPC props, or resetting unrelated controls. Do not revert the wanted rating: it is the requested gameplay consequence.
+
+Version 0.2 cleanup must also cancel pending traces, stop/release owned audio handles, remove owned temporary decal/contact handles, and restore only this mod's wetness contributions while preserving preexisting wetness. `stopStreamSound` and `clearContactEffects` are optional explicit cleanup hooks, with mandatory `endSession` as the final backstop even if an optional hook throws. The default production adapter list remains empty.
 
 If any mandatory API call throws, the core attempts cleanup. If cleanup throws, the core retains the session and blocks new starts while retrying cleanup. Optional calls expose `reactionError` and degrade without stopping the main gag. An adapter should keep an independent registry for host unload, entity deletion, and watchdog cleanup; every effect also receives a finite maximum lifetime. No portable library can guarantee cleanup after its host process has stopped executing.
 

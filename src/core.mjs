@@ -1,9 +1,12 @@
 // Original portable logic. No engine imports, native hashes, game files or assets.
 // See game-api.d.ts and docs/ADAPTER_CONTRACT.md before writing a real adapter.
+import { SessionPresentation } from './session-presentation.mjs';
 
 export const DEFAULT_CONFIG = Object.freeze({
   warmupMs: 150,
-  streamMs: 2500,
+  streamMinMs: 5500,
+  streamMaxMs: 8000,
+  endingMs: 300,
   cooldownMs: 2000,
   inputDebounceMs: 200,
   loadTimeoutMs: 2500,
@@ -20,21 +23,36 @@ export const DEFAULT_CONFIG = Object.freeze({
   policeWitnessWantedEnabled: true,
   civilianRecordingEnabled: true,
   civilianSpeechEnabled: true,
+  streamSoundEnabled: true,
+  splashSoundEnabled: true,
+  contactEffectsEnabled: true,
+  contactReactionsEnabled: true,
+  soundLeadInMs: 100,
+  contactTraceMs: 100,
+  contactEffectCooldownMs: 250,
+  contactTargetCooldownMs: 500,
+  contactLifetimeMs: 1200,
+  contactBatchLimit: 24,
+  contactTargetLimit: 8,
 });
 
 const RANGES = {
-  warmupMs: [0, 5000], streamMs: [100, 10000], cooldownMs: [1, 60000],
+  warmupMs: [0, 5000], streamMinMs: [100, 10000], streamMaxMs: [100, 10000],
+  endingMs: [1, 2000], cooldownMs: [1, 60000],
   inputDebounceMs: [1, 2000], loadTimeoutMs: [1, 10000], maxTickGapMs: [1, 2000],
   reactionRadiusMeters: [0.1, 100], reactionScanMs: [100, 10000],
   reactionCooldownMs: [1, 60000], npcCooldownMs: [1, 120000],
   maxNpcsPerScan: [1, 16], npcMemoryLimit: [1, 4096],
+  soundLeadInMs: [0, 1000], contactTraceMs: [50, 2000],
+  contactEffectCooldownMs: [100, 5000], contactTargetCooldownMs: [100, 10000],
+  contactLifetimeMs: [100, 3000], contactBatchLimit: [1, 64], contactTargetLimit: [1, 32],
 };
 const REQUIRED_API = [
   'readInput', 'readWorld', 'getCapabilities', 'prepareAnimation',
   'isAnimationReady', 'startAnimation', 'isAnimationPlaying',
-  'startStream', 'endSession',
+  'startStream', 'stopStream', 'endSession',
 ];
-const ACTIVE = new Set(['preparing', 'warmup', 'streaming']);
+const ACTIVE = new Set(['preparing', 'warmup', 'streaming', 'ending']);
 let controllerSequence = 0;
 
 export function validateConfig(overrides = {}) {
@@ -56,6 +74,7 @@ export function validateConfig(overrides = {}) {
       }
     }
   }
+  if (config.streamMinMs > config.streamMaxMs) throw new RangeError('streamMinMs must not exceed streamMaxMs');
   return Object.freeze(config);
 }
 
@@ -88,12 +107,14 @@ export function blockingReason(world) {
 }
 
 export class UrinationController {
-  constructor(api, overrides = {}) {
+  constructor(api, overrides = {}, { random = Math.random } = {}) {
     for (const method of REQUIRED_API) {
       if (typeof api?.[method] !== 'function') throw new TypeError(`GameApi.${method} is required`);
     }
     this.api = api;
     this.config = validateConfig(overrides);
+    if (typeof random !== 'function') throw new TypeError('random must be a function');
+    this._random = random;
     this._prefix = `gtu-${++controllerSequence}`;
     this._sequence = 0;
     this._state = 'idle';
@@ -111,6 +132,9 @@ export class UrinationController {
     this._clockFault = false;
     this._lastError = null;
     this._reactionError = null;
+    this._effectsError = null;
+    this._sampledDurationMs = null;
+    this._contactHistory = new Map();
   }
 
   status() {
@@ -121,6 +145,8 @@ export class UrinationController {
       cooldownRemainingMs: Math.max(0, this._cooldownUntil - (this._lastNow ?? 0)),
       lastError: this._lastError,
       reactionError: this._reactionError,
+      effectsError: this._session?.presentation?.error ?? this._effectsError,
+      streamDurationMs: this._sampledDurationMs,
     });
   }
 
@@ -138,6 +164,8 @@ export class UrinationController {
     this._inputArmed = false; // Require a release after stop/fault before another activation.
     if (this._session) {
       try {
+        this._session.presentation?.cleanup();
+        this._effectsError = this._session.presentation?.error ?? this._effectsError;
         // Session is retained if cleanup throws; new starts remain blocked.
         this.api.endSession(this._session.id);
         this._session = null;
@@ -204,10 +232,16 @@ export class UrinationController {
   _begin(world, nowMs) {
     const capabilities = this.api.getCapabilities();
     if (capabilities?.nativeAnimation !== true || capabilities?.localParticles !== true ||
-        capabilities?.nonExplicitPresentation !== true) {
+        capabilities?.nonExplicitPresentation !== true || capabilities?.stagedAnimation !== true) {
       this._reason = 'required_capability_unavailable';
       return;
     }
+    const sample = this._random();
+    if (!Number.isFinite(sample) || sample < 0 || sample >= 1) {
+      throw new RangeError('random must return a finite value in [0, 1)');
+    }
+    this._sampledDurationMs = this.config.streamMinMs +
+      Math.floor(sample * (this.config.streamMaxMs - this.config.streamMinMs + 1));
     this._session = {
       id: `${this._prefix}-${++this._sequence}`,
       playerId: world.player.id,
@@ -217,7 +251,10 @@ export class UrinationController {
       reactionsDisabled: false,
       wantedAttempted: false,
       witnesses: new Set(),
+      streamDurationMs: this._sampledDurationMs,
     };
+    this._session.presentation = new SessionPresentation(this.api, this._session, this.config, this._contactHistory);
+    this._effectsError = null;
     this._reactionError = null;
     this._phaseAt = nowMs;
     this._state = 'preparing';
@@ -227,6 +264,8 @@ export class UrinationController {
       nativeOnly: true,
       preserveOutfit: true,
       timeoutMs: this.config.loadTimeoutMs,
+      phases: Object.freeze(['start', 'loop', 'end']),
+      plannedStreamDurationMs: this._session.streamDurationMs,
     }));
   }
 
@@ -236,15 +275,15 @@ export class UrinationController {
       if (nowMs - this._phaseAt >= this.config.loadTimeoutMs) {
         this._finish('animation_load_timeout', nowMs);
       } else if (this.api.isAnimationReady(session.id) === true) {
-        this.api.startAnimation(session.id, session.playerId, Object.freeze({
-          key: 'non_explicit_relief', nativeOnly: true, preserveOutfit: true,
-          interruptible: true,
-          maxLifetimeMs: this.config.warmupMs + this.config.streamMs + this.config.maxTickGapMs,
-        }));
+        this._animationPhase('start', this.config.warmupMs, nowMs);
         this._state = 'warmup';
         this._reason = 'native_animation';
         this._phaseAt = nowMs;
       }
+      return;
+    }
+    if (this._state === 'ending' && nowMs - this._phaseAt >= this.config.endingMs) {
+      this._finish('completed', nowMs);
       return;
     }
     if (this.api.isAnimationPlaying(session.id) !== true) {
@@ -252,21 +291,45 @@ export class UrinationController {
       return;
     }
     if (this._state === 'warmup' && nowMs - this._phaseAt >= this.config.warmupMs) {
+      this._animationPhase('loop', session.streamDurationMs, nowMs);
       this.api.startStream(session.id, session.playerId, Object.freeze({
         key: 'cartoon_arc', anchor: 'clothed_front', localOnly: true,
         rgba: Object.freeze([1, 0.82, 0.16, 0.7]),
         maxDistanceMeters: 1.5, widthMeters: 0.025,
-        maxLifetimeMs: this.config.streamMs + this.config.maxTickGapMs,
+        durationMs: session.streamDurationMs,
+        maxLifetimeMs: session.streamDurationMs,
+        expiresAtMs: nowMs + session.streamDurationMs,
         anatomicalGeometry: false, persistentDecals: false,
       }));
       this._state = 'streaming';
       this._reason = 'stylized_stream';
       this._phaseAt = nowMs;
+      session.presentation.start(nowMs);
     }
     if (this._state === 'streaming') {
-      if (nowMs - this._phaseAt >= this.config.streamMs) this._finish('completed', nowMs);
-      else this._react(world, nowMs);
+      const remaining = session.streamDurationMs - (nowMs - this._phaseAt);
+      if (remaining <= 0) {
+        this.api.stopStream(session.id);
+        session.presentation.end(nowMs);
+        this._animationPhase('end', this.config.endingMs, nowMs);
+        this._state = 'ending';
+        this._reason = 'native_animation_end';
+        this._phaseAt = nowMs;
+      } else {
+        this._react(world, nowMs);
+        session.presentation.tick(world, nowMs, remaining);
+      }
     }
+  }
+
+  _animationPhase(phase, phaseDurationMs, nowMs) {
+    const session = this._session;
+    this.api.startAnimation(session.id, session.playerId, Object.freeze({
+      key: 'non_explicit_relief', phase, phaseDurationMs, nativeOnly: true,
+      preserveOutfit: true, interruptible: true,
+      maxLifetimeMs: phaseDurationMs + this.config.maxTickGapMs * 2,
+      expiresAtMs: nowMs + phaseDurationMs + this.config.maxTickGapMs * 2,
+    }));
   }
 
   _reactionFor(npc, supported) {
@@ -313,7 +376,8 @@ export class UrinationController {
       let reacted = 0;
       for (const { npc } of eligible) {
         const key = JSON.stringify([world.worldId, npc.id]);
-        if (this._npcHistory.has(key) || session.witnesses.has(npc.id)) continue;
+        if (this._npcHistory.has(key) || session.witnesses.has(npc.id) ||
+            session.presentation.contactTargets.has(npc.id)) continue;
         if (this._npcHistory.size >= this.config.npcMemoryLimit ||
             session.witnesses.size >= this.config.npcMemoryLimit) break;
         const kind = this._reactionFor(npc, supported);

@@ -31,6 +31,7 @@ export interface WorldState {
 export type ReactionKind = 'offended' | 'confront' | 'police_warning';
 export interface Capabilities {
   nativeAnimation: boolean;
+  stagedAnimation: boolean; // Reviewed start, animated loop and end segments; no static-pose substitute.
   localParticles: boolean;
   nonExplicitPresentation: boolean; // Positive review of the mapped native clip and effect.
   npcReactions?: readonly ReactionKind[];
@@ -38,6 +39,13 @@ export interface Capabilities {
   npcSpeech?: boolean;
   npcCaptions?: boolean;
   wantedLevel?: boolean;
+  nativeStreamSound?: boolean;
+  nativeSplashSound?: boolean;
+  streamTracing?: boolean;
+  temporaryGroundContact?: boolean;
+  localizedClothingWetness?: boolean;
+  preservesExistingWetness?: boolean;
+  contactReaction?: boolean;
 }
 export interface NpcState {
   id: EntityId;
@@ -54,8 +62,13 @@ export interface AnimationSpec {
   nativeOnly: true;
   preserveOutfit: true;
   timeoutMs?: number;
+  phases?: readonly ('start' | 'loop' | 'end')[];
+  plannedStreamDurationMs?: number;
+  phase?: 'start' | 'loop' | 'end';
+  phaseDurationMs?: number;
   interruptible?: true;
   maxLifetimeMs?: number;
+  expiresAtMs?: number;
 }
 export interface StreamSpec {
   key: 'cartoon_arc'; // Logical key, NOT an engine particle identifier.
@@ -64,7 +77,9 @@ export interface StreamSpec {
   rgba: readonly number[];
   maxDistanceMeters: number;
   widthMeters: number;
+  durationMs: number;
   maxLifetimeMs: number;
+  expiresAtMs: number;
   anatomicalGeometry: false;
   persistentDecals: false;
 }
@@ -84,6 +99,7 @@ export interface GameApi {
   startAnimation(sessionId: string, playerId: EntityId, spec: Readonly<AnimationSpec>): void;
   isAnimationPlaying(sessionId: string): boolean;
   startStream(sessionId: string, playerId: EntityId, spec: Readonly<StreamSpec>): void;
+  stopStream(sessionId: string): void; // Idempotently stop only the owned emitter before the end animation.
   /** Idempotently remove only this session's owned resources, even after partial starts. */
   endSession(sessionId: string): void;
   nearbyNpcs?(radiusMeters: number, limit: number): readonly NpcState[];
@@ -95,6 +111,45 @@ export interface GameApi {
   showNpcCaption?(sessionId: string, npcId: EntityId, line: Readonly<NpcLine>): void;
   /** Atomically apply max(currentWantedLevel, minimum); never lower an existing rating. */
   ensureWantedLevelAtLeast?(sessionId: string, minimum: 1): number;
+  setStreamSoundPhase?(sessionId: string, playerId: EntityId, spec: Readonly<NativeSoundSpec>): boolean;
+  stopStreamSound?(sessionId: string): void;
+  traceStreamImpact?(sessionId: string, playerId: EntityId, spec: Readonly<{
+    maxDistanceMeters: number; worldId: string; ignorePlayerId: EntityId;
+    requireVisibleStream: true; localOnly: true;
+  }>): StreamImpact | null;
+  applyContactEffects?(sessionId: string, impact: Readonly<ValidatedImpact>, spec: Readonly<ContactEffectSpec>): boolean;
+  playSplashSound?(sessionId: string, impact: Readonly<ValidatedImpact>, spec: Readonly<NativeSoundSpec>): boolean;
+  /** Cancel pending traces and clear only owned overlays, splash audio and temporary decals. */
+  clearContactEffects?(sessionId: string): void;
+  reactToContact?(sessionId: string, npcId: EntityId, spec: Readonly<{
+    kind: 'startled_offended'; sourcePlayerId: EntityId; maxDurationMs: number;
+    damageAllowed: false; changeWantedLevel: false;
+  }>): void;
+}
+
+export interface NativeSoundSpec {
+  key: 'native_stream' | 'native_splash'; // Logical requests, not verified native audio names/sets.
+  phase?: 'start' | 'loop' | 'end';
+  nativeOnly: true;
+  localOnly: true;
+  maxLifetimeMs: number;
+  expiresAtMs: number;
+}
+export type StreamImpact = {
+  complete: boolean; sessionId: string; worldId: string; matchesVisibleStream: boolean;
+  position: Position; normal: Position;
+} & ({ kind: 'ground'; worldGround: boolean; dynamicEntity: boolean } | {
+  kind: 'npc_clothing'; npc: NpcState; clothingVisible: boolean;
+  clothingCovered: boolean; clothingSlot: string;
+});
+export interface ValidatedImpact {
+  kind: 'ground' | 'npc_clothing'; sessionId: string; worldId: string; position: Position; normal: Position;
+  targetKey: string; targetNpcId: EntityId | null; clothingSlot: string | null;
+}
+export interface ContactEffectSpec {
+  targetKey: string; radiusMeters: number; intensityIncrement: number; maxAccumulation: number;
+  maxLifetimeMs: number; expiresAtMs: number; localOnly: true; persistent: false;
+  preserveExistingWetness: true; damageAllowed: false;
 }
 
 /** Logical hardware snapshots supplied by a future verified native input adapter. */

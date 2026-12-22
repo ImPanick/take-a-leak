@@ -13,7 +13,8 @@ ROOT_FILES = ('.gitignore', 'LICENSE', 'README.md', 'package.json')
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT.parent / 'take-a-leak-0.1.0.zip')
+    version = json.loads((ROOT / 'package.json').read_text())['version']
+    parser.add_argument('--output', type=Path, default=ROOT.parent / f'take-a-leak-{version}.zip')
     args = parser.parse_args()
     paths = [ROOT / name for name in ROOT_FILES]
     for directory in DIRECTORIES:

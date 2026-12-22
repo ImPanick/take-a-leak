@@ -4,9 +4,9 @@ import { UrinationController, blockingReason, validateConfig, isActiveState } fr
 import { MockGameApi, mockNpc, safeWorld } from '../adapters/mock-game-api.mjs';
 import { connectDocumentedRuntime } from '../adapters/runtime-adapter-template.mjs';
 
-function fixture(config = {}) {
+function fixture(config = {}, options = { random: () => 0 }) {
   const api = new MockGameApi();
-  const core = new UrinationController(api, config);
+  const core = new UrinationController(api, config, options);
   let now = 0;
   core.tick(now);
   const f = {
@@ -44,10 +44,13 @@ test('native animation, short warmup, stream, cleanup and cooldown form a comple
   assert.equal(stream.localOnly, true);
   assert.equal(stream.anatomicalGeometry, false);
   assert.equal(stream.persistentDecals, false);
-  assert.ok(stream.maxLifetimeMs <= 3000);
-  f.advance(2499);
+  assert.equal(stream.maxLifetimeMs, 5500);
+  f.advance(5499);
   assert.equal(f.core.status().state, 'streaming');
   f.tick(1);
+  assert.equal(f.core.status().state, 'ending');
+  assert.equal(f.api.sessions.get(f.core.status().sessionId).stream, false);
+  f.advance(f.core.config.endingMs);
   assert.equal(f.core.status().reason, 'completed');
   assert.equal(f.api.sessions.size, 0);
   assert.equal(f.core.status().cooldownRemainingMs, 2000);
@@ -70,10 +73,13 @@ test('stream cannot begin before animation readiness and the full warmup', () =>
   assert.equal(f.core.status().state, 'streaming');
 });
 
-for (const phase of ['preparing', 'warmup', 'streaming']) {
+for (const phase of ['preparing', 'warmup', 'streaming', 'ending']) {
   test(`cancel cleans owned resources in ${phase}`, () => {
     const f = fixture();
-    if (phase === 'streaming') f.start();
+    if (phase === 'streaming' || phase === 'ending') {
+      f.start();
+      if (phase === 'ending') f.advance(f.core.status().streamDurationMs);
+    }
     else {
       f.begin();
       if (phase === 'warmup') { f.api.input.activate = false; f.tick(); }
@@ -178,7 +184,7 @@ test('no spatial whitelist: a safe on-foot location can be anywhere', () => {
   assert.equal(f.api.events('startStream').length, 1);
 });
 
-for (const capability of ['nativeAnimation', 'localParticles', 'nonExplicitPresentation']) {
+for (const capability of ['nativeAnimation', 'stagedAnimation', 'localParticles', 'nonExplicitPresentation']) {
   test(`missing ${capability} capability prevents resource acquisition`, () => {
     const f = fixture();
     delete f.api.capabilities[capability];
@@ -295,10 +301,13 @@ test('malformed input fails closed while an effect is active', () => {
   assert.equal(f.api.sessions.size, 0);
 });
 
-for (const phase of ['idle', 'preparing', 'warmup', 'streaming']) {
+for (const phase of ['idle', 'preparing', 'warmup', 'streaming', 'ending']) {
   test(`dispose is idempotent in ${phase} and no later input can restart`, () => {
     const f = fixture();
-    if (phase === 'streaming') f.start();
+    if (phase === 'streaming' || phase === 'ending') {
+      f.start();
+      if (phase === 'ending') f.advance(f.core.status().streamDurationMs);
+    }
     else if (phase !== 'idle') {
       f.begin();
       if (phase === 'warmup') { f.api.input.activate = false; f.tick(); }
@@ -448,7 +457,7 @@ test('witness cooldown spans sessions, while each new act can trigger a cop cons
   const f = fixture();
   f.api.npcs = [mockNpc('civilian'), mockNpc('cop', { role: 'police' })];
   f.start();
-  f.advance(f.core.config.streamMs + f.core.config.cooldownMs);
+  f.advance(f.core.status().streamDurationMs + f.core.config.endingMs + f.core.config.cooldownMs);
   f.start();
   assert.equal(f.api.events('startNpcRecording').length, 1);
   assert.equal(f.api.events('speakNpcLine').length, 1);
@@ -491,7 +500,7 @@ test('NPC query failure disables only optional reactions for this session', () =
 });
 
 test('configuration rejects typos, nonfinite numbers, unsafe ranges and wrong types', () => {
-  for (const config of [{ cooldown: 3 }, { streamMs: Infinity }, { cooldownMs: -1 },
+  for (const config of [{ cooldown: 3 }, { streamMinMs: Infinity }, { streamMinMs: 8000, streamMaxMs: 5500 }, { cooldownMs: -1 },
     { reactionRadiusMeters: 101 }, { maxNpcsPerScan: 1.5 }, { reactionsEnabled: 'yes' }, null]) {
     assert.throws(() => validateConfig(config));
   }

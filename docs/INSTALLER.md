@@ -25,7 +25,7 @@ python3 tools/installer.py uninstall --runtime-dir "VERIFIED_RUNTIME_ROOT" --dry
 
 These production commands currently refuse because no reviewed production manifest exists. `--install-dir` can explicitly name the destination, but it must exactly match the manifest's mods directory plus `take-a-leak`. `--adapter` selects a specific reviewed ID if multiple are available.
 
-Every mutation command prints a JSON plan with exact paths before writing. `plan` and `--dry-run` perform no writes. The installer copies only the five whitelisted original source/license files and creates `.take-a-leak-install.json` as its ownership receipt. The current template payload is diagnostic source, not a runnable game mod.
+Every mutation command prints a JSON plan with exact paths before writing. `plan` and `--dry-run` perform no writes. The installer copies only the six whitelisted original source/license files and creates `.take-a-leak-install.json` as its ownership receipt. The current template payload is diagnostic source, not a runnable game mod.
 
 - `install` exclusively creates the owned directory and refuses any existing destination, including an unrelated empty folder.
 - `update` verifies the ownership receipt and every installed digest before replacing owned files. Unrelated extra files remain untouched. Edited/missing owned files require manual resolution.
@@ -68,4 +68,6 @@ Do not place mock markers into a game directory to imply compatibility. The mock
 
 First implement and runtime-test the adapter contract against a legitimate, public, supported offline interface. Record the documentation URL, reviewed runtime/version, capability marker, exact mods path, and installation entrypoint. The manifest must have `schemaVersion: 1`, a unique adapter ID, `verification.status: "verified"`, and an HTTPS `documentationUrl`. Register its path and SHA-256 checksum in the reviewed registry. The checksum protects reviewed local manifest bytes; documentation and compatibility still require human verification.
 
-This prototype release accepts only its fixed five-file payload. A real executable adapter will require an explicitly reviewed payload/release update and installation tests before production support is enabled. Do not merely relabel the mock manifest or invent game identifiers.
+This prototype release accepts only its fixed six-file payload. A real executable adapter will require an explicitly reviewed payload/release update and installation tests before production support is enabled. Do not merely relabel the mock manifest or invent game identifiers.
+
+Version 0.2 adds the presentation module to the mock payload. Older mock installations with a different receipt/payload are safely refused by the current updater. Use the matching old prototype to uninstall its owned files before installing the new mock fixture. No production game installation is affected.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline installer prototype. No production runtime is allowlisted in v0.1.0."""
+"""Offline installer prototype. No production runtime is allowlisted in this release."""
 from __future__ import annotations
 
 import argparse
@@ -17,7 +17,8 @@ RECEIPT = '.take-a-leak-install.json'
 OWNER = 'take-a-leak'
 MAX_FILE_SIZE = 1024 * 1024
 ALLOWED_PAYLOAD = frozenset({
-    'src/core.mjs', 'src/input-mapper.mjs', 'src/game-api.d.ts', 'adapters/runtime-adapter-template.mjs', 'LICENSE',
+    'src/core.mjs', 'src/session-presentation.mjs', 'src/input-mapper.mjs', 'src/game-api.d.ts',
+    'adapters/runtime-adapter-template.mjs', 'LICENSE',
 })
 
 

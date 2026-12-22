@@ -52,4 +52,6 @@ Whether GTA VI contains an appropriate animation remains unverified in a lawful 
 
 Passing mocks validates the state machine and installation safeguards. It does not validate animation alignment, particle appearance, native task scheduling, police behavior, recording poses, or speech in any game.
 
+Version 0.2 adds uniform 5.5–8.0-second stream timing, mandatory staged-animation requests, and optional sound/contact hooks. See [presentation evidence and limitations](PRESENTATION.md) for primary GTA V raycast, wetness, decal and audio references. These are not GTA VI mappings. A clothing wetness-height API does not establish a localized patch or safe wetness ownership. No native audiovisual runtime has been tested.
+
 The proposed P keyboard mapping and LB + right-stick-click / L1 + R3 controller candidate have only synthetic input tests. No physical controller, native game input API, loadout-wheel behavior, or safe consumption of conflicting controls has been verified. A legitimate adapter must establish those capabilities before mapping can activate anything.

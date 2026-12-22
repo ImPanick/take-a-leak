@@ -20,12 +20,24 @@ export function mockNpc(id, overrides = {}) {
   };
 }
 
+export function mockGroundImpact(overrides = {}) {
+  return { kind: 'ground', complete: true, matchesVisibleStream: true, worldId: 'mock-world-1',
+    position: { x: 1, y: 0, z: 0 }, normal: { x: 0, y: 0, z: 1 },
+    worldGround: true, dynamicEntity: false, ...overrides };
+}
+
+export function mockClothingImpact(npc = mockNpc('contact-npc', { position: { x: 1, y: 0, z: 0 } }), overrides = {}) {
+  return { kind: 'npc_clothing', complete: true, matchesVisibleStream: true, worldId: 'mock-world-1',
+    position: { ...npc.position }, normal: { x: -1, y: 0, z: 0 }, npc,
+    clothingVisible: true, clothingCovered: true, clothingSlot: 'mock_jacket_front', ...overrides };
+}
+
 export class MockGameApi {
   constructor() {
     this.input = { activate: false, cancel: false };
     this.world = safeWorld();
     this.capabilities = {
-      nativeAnimation: true, localParticles: true, nonExplicitPresentation: true,
+      nativeAnimation: true, stagedAnimation: true, localParticles: true, nonExplicitPresentation: true,
       npcReactions: ['offended', 'confront', 'police_warning'],
       npcRecording: true, npcSpeech: true, npcCaptions: true, wantedLevel: true,
     };
@@ -37,6 +49,11 @@ export class MockGameApi {
     this.recordingAccepted = true;
     this.speechAccepted = true;
     this.wantedLevel = 0;
+    this.impact = null;
+    this.soundAccepted = true;
+    this.contactAccepted = true;
+    this.existingWetness = new Map();
+    this._soundSequence = 0;
   }
 
   failNext(method, afterEffect = false) { this.failures.set(method, { afterEffect }); }
@@ -58,13 +75,22 @@ export class MockGameApi {
   prepareAnimation(id, playerId, spec) {
     return this._call('prepareAnimation', { id, playerId, spec }, () => {
       if (this.sessions.size) throw new Error('overlapping sessions');
-      this.sessions.set(id, { playerId, animation: false, stream: false, npcs: new Set() });
+      this.sessions.set(id, { playerId, animation: false, stream: false, npcs: new Set(),
+        sounds: new Map(), contacts: new Map() });
     });
   }
   isAnimationReady(id) { return this._call('isAnimationReady', { id }, () => this.sessions.has(id) && this.ready); }
   startAnimation(id, playerId, spec) {
     return this._call('startAnimation', { id, playerId, spec }, () => {
       this.sessions.get(id).animation = true;
+      this.sessions.get(id).animationPhase = spec.phase;
+      this.sessions.get(id).animationDeadline = spec.expiresAtMs;
+    });
+  }
+  stopStream(id) {
+    return this._call('stopStream', { id }, () => {
+      const session = this.sessions.get(id);
+      if (session) session.stream = false;
     });
   }
   isAnimationPlaying(id) {
@@ -75,6 +101,7 @@ export class MockGameApi {
       const session = this.sessions.get(id);
       if (!session?.animation) throw new Error('stream requires an owned playing animation');
       session.stream = true;
+      session.streamDeadline = spec.expiresAtMs;
     });
   }
   endSession(id) {
@@ -102,5 +129,52 @@ export class MockGameApi {
       this.wantedLevel = Math.max(this.wantedLevel, minimum);
       return this.wantedLevel;
     });
+  }
+  setStreamSoundPhase(id, playerId, spec) {
+    return this._call('setStreamSoundPhase', { id, playerId, spec }, () => {
+      if (this.soundAccepted) this.sessions.get(id).sounds.set('stream', spec);
+      return this.soundAccepted;
+    });
+  }
+  stopStreamSound(id) {
+    return this._call('stopStreamSound', { id }, () => { this.sessions.get(id)?.sounds.delete('stream'); });
+  }
+  traceStreamImpact(id, playerId, spec) {
+    return this._call('traceStreamImpact', { id, playerId, spec }, () => {
+      const result = structuredClone(this.impact);
+      if (result && result.sessionId === undefined) result.sessionId = id;
+      return result;
+    });
+  }
+  applyContactEffects(id, impact, spec) {
+    return this._call('applyContactEffects', { id, impact, spec }, () => {
+      if (this.contactAccepted) this.sessions.get(id).contacts.set(spec.targetKey, { impact, ...spec });
+      return this.contactAccepted;
+    });
+  }
+  playSplashSound(id, impact, spec) {
+    return this._call('playSplashSound', { id, impact, spec }, () => {
+      if (this.soundAccepted) this.sessions.get(id).sounds.set(`splash-${++this._soundSequence}`, spec);
+      return this.soundAccepted;
+    });
+  }
+  clearContactEffects(id) {
+    return this._call('clearContactEffects', { id }, () => {
+      const session = this.sessions.get(id);
+      session?.contacts.clear();
+      if (session) for (const key of session.sounds.keys()) if (key.startsWith('splash-')) session.sounds.delete(key);
+    });
+  }
+  reactToContact(id, npcId, spec) {
+    return this._call('reactToContact', { id, npcId, spec }, () => { this.sessions.get(id).npcs.add(npcId); });
+  }
+  sweep(nowMs) {
+    for (const session of this.sessions.values()) {
+      if (nowMs >= session.streamDeadline) session.stream = false;
+      if (nowMs >= session.animationDeadline) session.animation = false;
+      for (const collection of [session.contacts, session.sounds]) {
+        for (const [key, value] of collection) if (nowMs >= value.expiresAtMs) collection.delete(key);
+      }
+    }
   }
 }

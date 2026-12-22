@@ -4,8 +4,8 @@ import { InputMapper } from '../src/input-mapper.mjs';
 // Integration seam, not a working GTA VI adapter or a new PC runner.
 // Implement GameApi on an existing legitimate, documented offline runtime.
 // The host owns key bindings, native identifiers, effect handles and watchdogs.
-export function connectDocumentedRuntime(gameApi, config = {}) {
-  const controller = new UrinationController(gameApi, config);
+export function connectDocumentedRuntime(gameApi, config = {}, options = {}) {
+  const controller = new UrinationController(gameApi, config, options);
   return Object.freeze({
     // Call every host script tick, with monotonic elapsed milliseconds.
     onTick: nowMs => controller.tick(nowMs),

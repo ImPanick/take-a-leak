@@ -1,6 +1,6 @@
 # Take a Leak
 
-A small noncommercial single-player gameplay prototype. The intended gag is a quick, fully clothed animation and a cartoon stream, followed by shocked witnesses.
+A small noncommercial single-player gameplay prototype. The intended interaction combines a fully clothed start/loop/end animation, cartoon stream, native water audio, temporary localized contact effects, and shocked witnesses.
 
 **Status: portable logic and offline mocks only; not yet runtime tested.** This repository does not produce an animation, graphics, audio, or a playable GTA VI mod by itself. A real integration needs a legitimate compatible offline runtime and a reviewed adapter. No production runtime is supported by the installer today. No game, runner, native libraries, animation assets, or audio are included.
 
@@ -21,8 +21,11 @@ On Windows, use `python` or `py -3` where these examples say `python3`. The demo
 ## Intended behavior
 
 - Activate while Jason is safely on foot; press activate again or cancel to stop. Proposed configurable controls are P / Escape and the unverified LB + right-stick-click controller candidate, described below. A future adapter must bind them; this project installs no global inputs.
-- Preserve clothing and use a reviewed in-game native animation. The core requests a yellow cartoon arc without anatomical geometry or persistent decals.
-- Start quickly: 150 ms of warmup after the native animation starts, then a 2.5-second stream. Activation has 200 ms debounce and a 2-second cooldown after cleanup.
+- Require reviewed in-game native **start, animated loop, and end** segments while preserving clothing. A static pose does not satisfy the `stagedAnimation` capability. The cartoon stream has no anatomical geometry or persistent decals.
+- Draw one stream duration uniformly from **5,500–8,000 integer milliseconds per act**, inclusive. Enter for 150 ms, loop for the sampled duration, then play a 300 ms end phase. Activation has 200 ms debounce and a 2-second cooldown after cleanup. Native stream/audio deadlines match the sample without extra emission grace.
+- Optional native stream sound follows start/loop/end. Unsupported audio stays silent; no audio files or guessed sound names are supplied. All owned handles are stopped and released on cleanup.
+- Optional tracing follows the visible stream to world ground or an unprotected NPC's visible, covered clothing. A localized overlay is limited to a 15 cm radius, bounded accumulation, and a 1.2-second lifetime. Preserve existing wetness; never change global weather/wetness or create permanent effects.
+- A contact target can react startled/offended once, separately from a witnessing bystander. The contact hook requests no damage, attacks, or wanted change. Each optional contact/audio feature requires verified adapter support.
 - Check nearby witnesses within a configurable 10-meter 3D radius. A visible civilian tries to record and says “What the fuck!?” once. Unsupported recording falls back to an offended gesture; unsupported speech falls back to a caption, when available.
 - A visible cop requests a wanted level of **at least one star**, once per act. Existing higher ratings remain higher. Civilian throttling does not delay this request.
 - Check witnesses on the first stream frame and then every 100 ms. Civilian batches are capped at six with a 300 ms batch cooldown; the same NPC has a 15-second cooldown across acts and cannot repeat during one act.
@@ -35,6 +38,7 @@ The core blocks online/unknown modes, unavailable worlds, pause, cutscenes, miss
 | File | Purpose |
 | --- | --- |
 | `src/core.mjs` | Engine-independent gameplay state machine; no engine imports |
+| `src/session-presentation.mjs` | Native audio/contact sequencing, validation, budgets and ownership cleanup |
 | `src/input-mapper.mjs` | Configurable keyboard/controller mapping, fresh-press detection, and safe-consumption gate |
 | `src/game-api.d.ts` | Typed input, world, animation, particle, witness, and wanted API contract |
 | `adapters/runtime-adapter-template.mjs` | Host tick/unload integration seam |
@@ -46,7 +50,7 @@ The core blocks online/unknown modes, unavailable worlds, pause, cutscenes, miss
 | `docs/INSTALLER.md` | Installer limits and mock-folder examples |
 | `validation/` | Instructions for regenerating local evidence; generated logs/reports are not tracked |
 
-The state path is `idle → preparing → warmup → streaming → cooldown → idle`. Failed cleanup blocks new sessions and retries idempotently. Invalid clocks latch a fault. Hosts must also implement native effect lifetimes and unload/watchdog cleanup because a stopped script cannot clean itself up.
+The state path is `idle → preparing → warmup → streaming → ending → cooldown → idle`. Failed cleanup blocks new sessions and retries idempotently. Invalid clocks latch a fault. Hosts must implement native effect lifetimes and unload/watchdog cleanup because a stopped script cannot clean itself up. Cancel and unsafe states skip the cosmetic ending and clean up immediately.
 
 Configuration is validated and immutable per controller:
 
@@ -63,6 +67,10 @@ const mod = new UrinationController(documentedGameApi, {
 ```
 
 The API argument above is an integration requirement, not an object supplied by a GTA VI runtime in this release. JavaScript hosts can reuse the core directly; other hosts need an equivalent implementation of the behavior and contract.
+
+Tests can inject deterministic randomness with `new UrinationController(api, config, { random: () => 0.5 })`, selecting 6,750 ms with the default range. The generator must return a finite value in `[0, 1)`; production uses `Math.random`. Sampling occurs once per accepted act. Version 0.2 replaces `streamMs` with `streamMinMs`/`streamMaxMs` and requires `stagedAnimation` plus an idempotent `stopStream` adapter method.
+
+No GTA VI animation, stream/splash sound, decal, or clothing-wetness ID is verified. The demo records the sequence and native requests without animating a model or playing media. An actual audiovisual interaction still needs a legitimate runtime adapter and reviewed in-game assets; see [the presentation contract](docs/PRESENTATION.md).
 
 ## Proposed controls: adapter required
 
