@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "take-a-leak.mock.v1",
+  "verification": {
+    "status": "mock-only",
+    "evidence": "docs/INSTALLER.md"
+  },
+  "marker": {
+    "path": ".take-a-leak-mock-runtime.json",
+    "expected": {
+      "runtimeId": "take-a-leak.mock.v1",
+      "offline": true,
+      "mockOnly": true
+    }
+  },
+  "modsDirectory": "mods",
+  "installDirectory": "take-a-leak",
+  "payload": [
+    "src/core.mjs",
+    "src/input-mapper.mjs",
+    "src/game-api.d.ts",
+    "adapters/runtime-adapter-template.mjs",
+    "LICENSE"
+  ]
+}

@@ -1,0 +1,8 @@
+node_modules/
+coverage/
+*.zip
+.DS_Store
+__pycache__/
+*.pyc
+validation/*.log
+validation/results.json

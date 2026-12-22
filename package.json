@@ -1,0 +1,13 @@
+{
+  "name": "take-a-leak",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Noncommercial, runtime-independent, non-explicit single-player gameplay prototype",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node examples/mock-demo.mjs"
+  }
+}
