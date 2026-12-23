@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">Take a Leak — Small break. Big reactions.</title>
+  <desc id="banner-desc">A coastal sunset alley in navy, cyan, coral and violet, with a palm silhouette and an oversized neon restroom arrow beside the title and slogan.</desc>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#091322"/>
+      <stop offset=".63" stop-color="#11192f"/>
+      <stop offset="1" stop-color="#302047"/>
+    </linearGradient>
+    <linearGradient id="sunset" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffa18a"/>
+      <stop offset=".48" stop-color="#ef769e"/>
+      <stop offset="1" stop-color="#9a6ac3"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#54e3e5"/>
+      <stop offset=".6" stop-color="#a48ad6"/>
+      <stop offset="1" stop-color="#f18e9a"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1200" height="320" rx="20"/></clipPath>
+    <clipPath id="sun-disc"><circle cx="921" cy="148" r="85"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: "DejaVu Sans", sans-serif; }
+    .title { font-size: 96px; font-weight: 700; letter-spacing: -4px; }
+    .tagline { font-size: 32px; font-weight: 400; }
+    @media (max-width: 600px) {
+      .eyebrow { display: none; }
+      .title { font-size: 110px; }
+      .tagline { font-size: 42px; }
+    }
+  </style>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="320" fill="url(#night)"/>
+    <path d="M738 320 884 233H1200V320Z" fill="#0a1122"/>
+    <circle cx="921" cy="148" r="85" fill="url(#sunset)"/>
+    <g clip-path="url(#sun-disc)" stroke="#161a32" fill="none">
+      <path d="M832 177H1010M832 190H1010M832 204H1010M832 220H1010" stroke-width="5"/>
+    </g>
+    <path d="M773 233H1040" stroke="#b38bc9" stroke-opacity=".45" stroke-width="2"/>
+    <path d="M820 241H1007M855 249H993" stroke="#6b8baf" stroke-opacity=".3" stroke-width="2"/>
+    <path d="M1054 34 1200 0V320H1048Z" fill="#111426"/>
+    <path d="M1054 34 1048 320" fill="none" stroke="#5d497c" stroke-width="2"/>
+    <path d="M1137 185 1204 178V320H1137Z" fill="#0a0e1c" stroke="#a05f92" stroke-width="2"/>
+    <path d="M1145 194 1198 189" stroke="#f18f9b" stroke-width="3"/>
+    <path d="M1144 195V320" stroke="#e773b0" stroke-opacity=".3" stroke-width="7"/>
+    <circle cx="1186" cy="256" r="3" fill="#e9b6b6"/>
+    <path d="M1101 240Q1110 160 1080 85" fill="none" stroke="#0a1324" stroke-width="14"/>
+    <path d="M1103 239Q1112 163 1083 90" fill="none" stroke="#5b7e89" stroke-opacity=".45" stroke-width="2"/>
+    <g fill="#0a1324">
+      <path d="M1082 88Q1051 43 1012 59Q1049 65 1082 88Z"/>
+      <path d="M1082 88Q1039 66 1009 102Q1052 84 1082 88Z"/>
+      <path d="M1082 88Q1072 43 1100 30Q1089 60 1082 88Z"/>
+      <path d="M1082 88Q1120 41 1153 66Q1116 65 1082 88Z"/>
+      <path d="M1082 88Q1139 73 1164 113Q1126 88 1082 88Z"/>
+      <path d="M1082 88Q1124 98 1129 139Q1105 107 1082 88Z"/>
+    </g>
+    <path d="M875 261 804 320M1005 265 1001 320M1115 289 1200 309" fill="none" stroke="#54e3e5" stroke-opacity=".18" stroke-width="2"/>
+    <path d="M994 270 920 320M1114 292 1188 320" fill="none" stroke="#e77cb7" stroke-opacity=".2" stroke-width="3"/>
+    <g transform="translate(1005 99) rotate(-6)">
+      <path d="M63 5V-24H94" fill="none" stroke="#58677f" stroke-width="4"/>
+      <rect x="-4" y="-4" width="142" height="116" rx="14" fill="none" stroke="#54e3e5" stroke-opacity=".12" stroke-width="13"/>
+      <rect width="134" height="108" rx="11" fill="#101b2b" stroke="#54e3e5" stroke-width="3"/>
+      <text x="67" y="57" text-anchor="middle" font-size="46" font-weight="700" letter-spacing="-2" fill="#bff8ef">WC</text>
+      <path d="M31 82H103M91 71 103 82 91 93" fill="none" stroke="#f4a0b7" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text class="eyebrow" x="68" y="65" font-size="16" font-weight="600" letter-spacing="3" fill="#79d6d8">COASTAL COMEDY</text>
+    <text class="title" x="64" y="158" fill="#f4f0e9">Take a Leak</text>
+    <text class="tagline" x="68" y="218" fill="#b9cbd9">Small break. Big reactions.</text>
+    <rect x="68" y="247" width="532" height="3" rx="1.5" fill="url(#accent)"/>
+    <path d="M68 275H137" stroke="#43546e" stroke-width="2"/>
+    <circle cx="150" cy="275" r="3" fill="#ef8fa6"/>
+  </g>
+</svg>
