@@ -1,5 +1,17 @@
 # Validation evidence
 
+## SDK-readiness addition (2026-12-23)
+
+The full v0.3 offline pipeline passes **228 core/installer tests** (182 JavaScript and 46 Python) plus **41 Lua SDK-entrypoint cases**. The same 41 Lua cases are rerun against the extracted scripts-only artifact. This is 269 distinct test cases, with the packaged-entrypoint repetition reported separately. No tests were skipped.
+
+The checked interface is ViceHook **0.16.0**, public commit `b0992801087c635fb814ad86db1603e0095e791e`, Lua API **2**. The offline interpreter is stock Lua **5.4.7**, built from checksum-pinned official source. No ViceHook, menu, runner or game binary is loaded or distributed. There is no JavaScript core bridge in the Lua host and gameplay stays disabled.
+
+Reproduce with `python3 tools/vicehook_sdk.py all --lua /path/to/lua --output /path/to/fresh-readiness.zip`. The exact `main.lua` loaded by the documented script layout is exercised in an original restricted fake SDK. Synthetic install tests include the README CLI sequence, spaces in paths, refusal of real deployment, foreign files/receipts, links, edited files, rollback, and user-data preservation. See the [SDK report](../adapters/vicehook016/README.md) for the unsupported capabilities and scope limits.
+
+CI automates the same source bootstrap and pipeline on a review branch. A passing job proves offline checks, not native ABI/Windows/game compatibility. Generated reports remain ignored.
+
+## Portable-core baseline
+
 Run `python3 tools/validate.py` from the project root to regenerate this folder's logs and `results.json`. No network access or game files are required.
 
 Generated logs and the machine-specific JSON report are intentionally excluded from version control. This repository publishes original source, tests, and these reproduction instructions.

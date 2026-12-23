@@ -1,5 +1,7 @@
 # Compatibility and public API evidence
 
+Current addition: an experimental [ViceHook 0.16.0 SDK readiness entry point](../adapters/vicehook016/README.md) is checked against pinned public documentation and offline fakes. It is not a native gameplay adapter or in-game validation, and the production installer allowlist remains empty. It does not execute the JavaScript core in the Lua host. Earlier research below remains historical evidence, not a current native-support claim.
+
 Research date: 2026-12-22. Sources below were opened as public documentation or public source text. No game builds, assets, runner binaries, or mod packages were downloaded or run.
 
 ## Current GTA VI status

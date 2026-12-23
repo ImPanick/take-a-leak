@@ -1,0 +1,52 @@
+name: Offline core and SDK readiness
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAL_LUA_TOOLCHAIN: ${{ runner.temp }}/tal-lua
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Prepare stock Lua test interpreter from checksum-pinned official source
+        run: python3 tools/bootstrap_lua.py --directory "$TAL_LUA_TOOLCHAIN"
+      - name: Full offline pipeline and packaged entry point
+        run: >-
+          python3 tools/vicehook_sdk.py all
+          --lua "$TAL_LUA_TOOLCHAIN/lua-5.4.7/src/lua"
+          --output "$RUNNER_TEMP/take-a-leak-sdk-readiness.zip"
+      - name: Report exact scope
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          base=json.loads(Path('validation/results.json').read_text())
+          sdk=json.loads(Path('validation/vicehook-results.json').read_text())
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+              out.write(f"Offline core/installer tests: {base['tests']['total']}\n\n")
+              out.write(f"SDK source entrypoint: {sdk['sourceEntrypoint']}\n\n")
+              out.write(f"SDK packaged entrypoint: {sdk['packagedEntrypoint']}\n\n")
+              out.write('ViceHook 0.16.0 / Lua API 2. Gameplay disabled; no runtime validation.\n')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sdk-readiness-not-playable
+          path: ${{ runner.temp }}/take-a-leak-sdk-readiness.zip
+          retention-days: 7
+          if-no-files-found: error

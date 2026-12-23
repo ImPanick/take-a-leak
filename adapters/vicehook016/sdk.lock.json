@@ -1,0 +1,24 @@
+{
+  "repository": "https://github.com/0x000NULL/vicehook",
+  "tag": "v0.16.0",
+  "tagObject": "9e314591c0130d52baf759345b4817f9a5bdc561",
+  "commit": "b0992801087c635fb814ad86db1603e0095e791e",
+  "checkedVersion": "0.16.0",
+  "luaApiLevel": 2,
+  "documentedLua": "5.4.7",
+  "checkedFiles": {
+    "docs/lua-api.md": "2c3c329abc675f452f5d54440b600c05c40f24a5",
+    "docs/PLUGINS.md": "f9ed449ce93d0b8f51da6998f3dbcd73011cbc04",
+    "sdk/inc/main.h": "da04d8eb60819a73f260bd9a6f55f33a012061cd",
+    "sdk/inc/types.h": "9c07062034bf8a0ca4f550acae47a4c2dfd78299",
+    "template/src/plugin.cpp": "98455a365b594f9637f17bad84bdf57bc3078f8b",
+    "template-lua/README.md": "f39f18b5daddf653294447a5152f211a6fbed6d4",
+    "template-lua/mod/main.lua": "85f329adb2a2fe2ba716a3a97eeb3877acd4eef8",
+    "template-lua/mod/manifest.ini": "245b180aa6a658583671669160cf59a9105ce7de"
+  },
+  "entryPoint": "scripts/take-a-leak/main.lua",
+  "playable": false,
+  "runtimeValidated": false,
+  "sdkBinariesBundled": false,
+  "nativeIdsBundled": false
+}
