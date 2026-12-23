@@ -1,6 +1,6 @@
 # Lua gameplay guide
 
-Version 0.4.0 contains an original Lua implementation of the interaction, an SDK backend, and a complete mock-host demonstration. It does not require JavaScript execution inside the SDK. The existing MIT JavaScript core remains available as a separate implementation and behavioral reference.
+Version 0.5.0 contains an original Lua implementation of the interaction, an SDK backend, and a complete mock-host demonstration. It does not require JavaScript execution inside the SDK. The existing MIT JavaScript core remains available as a separate implementation and behavioral reference.
 
 The shipped profile is disabled. No actual GTA VI animation identifiers, particle identifiers, native sound cues, game assets, or target safety mapping are verified or supplied. Filling in a citation or setting an opt-in flag is not evidence of native compatibility. No real game, menu, runner, Windows rendering or controller hardware has been tested. This is source for integration and offline testing, not a playable release.
 
@@ -15,6 +15,10 @@ The original stream renderer draws a short yellow curved arc with documented `vh
 Nearby civilians within the configured radius (12 metres by default) must have line of sight to Jason. They attempt a bounded recording action and an original/authorized disbelief line; unsupported speech falls back to an owned subtitle, `Bystander: What the fuck!?`. Unsupported recording can use an optional offended reaction. This does not force damage or combat. Every distinct witness is dispatched once per act, with a bounded cross-act cooldown/history. Police are checked before civilian budgets; one witnessing officer requests a minimum of one wanted star once per act. A raise-only mapping never lowers an existing rating.
 
 Optional contact processing distinguishes ground from an unprotected NPC's visible clothing. It validates session/world identity, visible stream match, distance, position and target facts. Traces run at most every 100 ms; contact effects at most every 250 ms globally and 500 ms per target, with a 24-effect act budget and at most eight contact targets. Wetness/splash lifetime is at most 1.2 seconds and bounded by the stream remainder. Contact targets receive a separately deduplicated startled/offended reaction. Clothing effects require explicit localization and preservation of pre-existing wetness; no global wetness, weather or permanent decals are used.
+
+## Civilian hostility and alternatives
+
+The shared seeded policy defaults to a 30% witness roll and 60% direct-victim roll, with at most one hostile request per act. Verified agency/capabilities and free tasks are required. Contact reuses the first actor roll and never overwrites an active recording task. See [the reaction guide](NPC_REACTIONS.md) for configuration, event/context facts, fallback choices and ownership requirements. Concrete native hostility/fleeing mappings remain unverified and disabled.
 
 ## Controls
 
@@ -78,7 +82,7 @@ All callbacks run synchronously on the SDK script thread. Unsupported features r
 
 | Feature | Required providers and declarations |
 | --- | --- |
-| NPC snapshots | `nearby(world,radius,limit) -> array`, with at most 64 inspected. Each NPC has `id`, `entity`, `position`, `alive`, `human`, `isPlayer`, `missionProtected`, `canSeePlayer` (NPC-to-player LOS) and role `bystander`, `hostile` or `police`. Mutations also require `sameNpc(vh,npc,worldId) -> true`. |
+| NPC snapshots | `nearby(world,radius,limit) -> array`, with at most 64 inspected. Each NPC has `id`, `entity`, `position`, `alive`, `human`, `isPlayer`, `missionProtected`, `canSeePlayer` (NPC-to-player LOS) and role `bystander`, `hostile` or `police`. Event/agency fields are `witnessedAct`, `perceivedContact`, `canIdentifySource`, `taskAvailable`, `reactionAllowed`, `hostilityAllowed` and `fleeAllowed`; only positive known facts permit the corresponding reactions. Mutations also require `sameNpc(vh,npc,worldId) -> true`. |
 | Recording/offense/contact reaction | `npcTasksReviewed=true`; `record`/`stopRecord`, `offend`/`stopOffense`, `contactReaction`/`stopContactReaction`. Start signature `(session,npc,world,ttlMs,now) -> token`. Use bounded, non-damaging tasks with a proven handoff. |
 | Original speech | `originalSpeechReviewed=true`; `speak(session,npc,text,ttlMs,now) -> token`, `stopSpeech(token)`. No Rockstar voice performances, ripped audio, or third-party proprietary media. Otherwise the SDK subtitle fallback is used. |
 | Wanted minimum | `raiseOnlyWantedReviewed=true`; `getWanted(player) -> integer 0..5`, `raiseWanted(player,positiveDelta)`. The latter must be strictly raise-only on the script thread. The engine reads current, raises only the difference if below one, verifies the resulting floor, and does not retry failed dispatches each frame. |

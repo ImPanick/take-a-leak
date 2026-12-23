@@ -412,7 +412,7 @@ test('unsupported recording and speech gracefully fall back to an offended gestu
 });
 
 for (const throws of [false, true]) {
-  test(`declined/failed recording and speech (throws=${throws}) use fallback without stopping the stream`, () => {
+  test(`declined/failed recording and speech (throws=${throws}) preserve safe task ownership`, () => {
     const f = fixture();
     f.api.npcs = [mockNpc('civilian')];
     if (throws) {
@@ -423,7 +423,7 @@ for (const throws of [false, true]) {
       f.api.speechAccepted = false;
     }
     f.start();
-    assert.equal(f.api.events('reactToOffense').length, 1);
+    assert.equal(f.api.events('reactToOffense').length, throws ? 0 : 1); // An uncertain start cannot be overwritten.
     assert.equal(f.api.events('showNpcCaption').length, 1);
     f.advance(1000);
     assert.equal(f.api.events('speakNpcLine').length, 1);

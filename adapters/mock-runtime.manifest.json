@@ -18,6 +18,7 @@
   "payload": [
     "src/core.mjs",
     "src/session-presentation.mjs",
+    "src/encounter-reactions.mjs",
     "src/input-mapper.mjs",
     "src/game-api.d.ts",
     "adapters/runtime-adapter-template.mjs",

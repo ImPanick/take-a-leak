@@ -38,6 +38,9 @@ export interface Capabilities {
   npcRecording?: boolean;
   npcSpeech?: boolean;
   npcCaptions?: boolean;
+  npcAgency?: boolean; // Verified scoped task/disposition leases and context checks.
+  npcHostility?: boolean;
+  npcFlee?: boolean;
   wantedLevel?: boolean;
   nativeStreamSound?: boolean;
   nativeSplashSound?: boolean;
@@ -55,6 +58,13 @@ export interface NpcState {
   isPlayer: boolean;
   missionProtected: boolean;
   canSeePlayer: boolean; // NPC-to-player line of sight, not camera visibility.
+  witnessedAct?: boolean; // Positively perceived this act, not just a nearby ped.
+  perceivedContact?: boolean;
+  canIdentifySource?: boolean;
+  taskAvailable?: boolean; // No competing active task; recheck when acquiring the lease.
+  reactionAllowed?: boolean;
+  hostilityAllowed?: boolean; // Context/agency veto remains authoritative.
+  fleeAllowed?: boolean;
   role: 'bystander' | 'hostile' | 'police';
 }
 export interface AnimationSpec {
@@ -84,6 +94,10 @@ export interface StreamSpec {
   persistentDecals: false;
 }
 export interface NpcActionSpec { targetPlayerId: EntityId; maxDurationMs: number }
+export interface NpcAgencySpec extends NpcActionSpec {
+  expiresAtMs: number; respectExistingTasks: true; allowWeapons: false; forceDamage: false;
+  changeWantedLevel: false; maxDistanceMeters: number; scopedDisposition: true;
+}
 export interface NpcLine {
   text: string;
   style: 'disbelief';
@@ -107,6 +121,9 @@ export interface GameApi {
     spec: Readonly<NpcActionSpec & { kind: ReactionKind; damageAllowed: false; changeWantedLevel: false }>): void;
   /** Return true only when recording has actually been accepted by the runtime. */
   startNpcRecording?(sessionId: string, npcId: EntityId, spec: Readonly<NpcActionSpec>): boolean;
+  /** Optional context-respecting hostility request; never force attacks or broad relationships. */
+  startNpcHostility?(sessionId: string, npcId: EntityId, spec: Readonly<NpcAgencySpec>): boolean;
+  startNpcFlee?(sessionId: string, npcId: EntityId, spec: Readonly<NpcAgencySpec>): boolean;
   speakNpcLine?(sessionId: string, npcId: EntityId, line: Readonly<NpcLine>): boolean;
   showNpcCaption?(sessionId: string, npcId: EntityId, line: Readonly<NpcLine>): void;
   /** Atomically apply max(currentWantedLevel, minimum); never lower an existing rating. */
@@ -145,6 +162,7 @@ export type StreamImpact = {
 export interface ValidatedImpact {
   kind: 'ground' | 'npc_clothing'; sessionId: string; worldId: string; position: Position; normal: Position;
   targetKey: string; targetNpcId: EntityId | null; clothingSlot: string | null;
+  npc?: Readonly<NpcState> | null;
 }
 export interface ContactEffectSpec {
   targetKey: string; radiusMeters: number; intensityIncrement: number; maxAccumulation: number;

@@ -4,7 +4,7 @@ Take a Leak is an experimental, open-source single-player comedy mod prototype, 
 
 ## What does it do?
 
-The Lua gameplay prototype runs a clothed start/loop/end animation sequence, a stylized stream lasting 5.5–8 seconds, cancellation, cooldown, and optional witness reactions. The supplied offline demo exercises the full interaction in a mock host.
+The Lua gameplay prototype runs a clothed animation sequence, a stylized stream lasting 5.5–8 seconds, cancellation and cooldown. Optional civilian choices include recording, disgust, fleeing or hostility: 30% for witnesses and 60% for direct victims, capped at one hostile reaction per encounter. The supplied offline demo exercises the interaction in a mock host.
 
 ## How to use it in the game?
 

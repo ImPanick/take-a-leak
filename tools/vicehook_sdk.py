@@ -30,12 +30,14 @@ SOURCES = {
     'tal/input.lua': 'adapters/vicehook016/mod/tal/input.lua',
     'tal/sdk016.lua': 'adapters/vicehook016/mod/tal/sdk016.lua',
     'tal/native.lua': 'adapters/vicehook016/mod/tal/native.lua',
+    'tal/reactions.lua': 'adapters/vicehook016/mod/tal/reactions.lua',
     'profile.lua': 'adapters/vicehook016/mod/profile.lua',
     'sdk.lock.json': 'adapters/vicehook016/sdk.lock.json',
     'README.md': 'adapters/vicehook016/README.md',
     'LICENSE': 'LICENSE',
 }
 LEGACY_SOURCES = {'main.lua','manifest.ini','tal/vicehook016.lua','sdk.lock.json','README.md','LICENSE'}
+PRE_HOSTILITY_SOURCES = set(SOURCES) - {'tal/reactions.lua'}
 
 
 def digest(data):
@@ -135,7 +137,7 @@ def stage(archive, root, *, mock=False, action='install', dry_run=False):
         owned_names = set(receipt.get('files', {}))
         if (receipt.get('owner') not in {OWNER, 'take-a-leak.vicehook016.readiness'} or
                 receipt.get('schemaVersion') not in {1, 2} or
-                owned_names not in [set(SOURCES), LEGACY_SOURCES]):
+                owned_names not in [set(SOURCES), LEGACY_SOURCES, PRE_HOSTILITY_SOURCES]):
             raise safe.InstallError('Owned installation receipt mismatch')
         for name, expected in receipt['files'].items():
             data = safe._read(safe._inside(target, name))

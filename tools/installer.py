@@ -17,7 +17,7 @@ RECEIPT = '.take-a-leak-install.json'
 OWNER = 'take-a-leak'
 MAX_FILE_SIZE = 1024 * 1024
 ALLOWED_PAYLOAD = frozenset({
-    'src/core.mjs', 'src/session-presentation.mjs', 'src/input-mapper.mjs', 'src/game-api.d.ts',
+    'src/core.mjs', 'src/session-presentation.mjs', 'src/encounter-reactions.mjs', 'src/input-mapper.mjs', 'src/game-api.d.ts',
     'adapters/runtime-adapter-template.mjs', 'LICENSE',
 })
 

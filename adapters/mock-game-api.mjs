@@ -16,7 +16,8 @@ export function mockNpc(id, overrides = {}) {
   return {
     id, position: { x: 3, y: 0, z: 0 }, alive: true, human: true,
     isPlayer: false, missionProtected: false, canSeePlayer: true,
-    role: 'bystander', ...overrides,
+    role: 'bystander', taskAvailable: true, reactionAllowed: true, hostilityAllowed: true,
+    fleeAllowed: true, canIdentifySource: true, witnessedAct: true, perceivedContact: true, ...overrides,
   };
 }
 
@@ -54,6 +55,9 @@ export class MockGameApi {
     this.contactAccepted = true;
     this.existingWetness = new Map();
     this._soundSequence = 0;
+    this.npcTasks = new Map();
+    this.npcDispositions = new Map();
+    this.npcDispositionOwners = new Map();
   }
 
   failNext(method, afterEffect = false) { this.failures.set(method, { afterEffect }); }
@@ -76,7 +80,7 @@ export class MockGameApi {
     return this._call('prepareAnimation', { id, playerId, spec }, () => {
       if (this.sessions.size) throw new Error('overlapping sessions');
       this.sessions.set(id, { playerId, animation: false, stream: false, npcs: new Set(),
-        sounds: new Map(), contacts: new Map() });
+        sounds: new Map(), contacts: new Map(), agency: new Map() });
     });
   }
   isAnimationReady(id) { return this._call('isAnimationReady', { id }, () => this.sessions.has(id) && this.ready); }
@@ -105,7 +109,10 @@ export class MockGameApi {
     });
   }
   endSession(id) {
-    return this._call('endSession', { id }, () => { this.sessions.delete(id); });
+    return this._call('endSession', { id }, () => {
+      for (const [npcId, lease] of this.sessions.get(id)?.agency ?? []) this._releaseAgency(npcId, lease);
+      this.sessions.delete(id);
+    });
   }
   nearbyNpcs(radiusMeters, limit) {
     // Deliberately unfiltered: the core must recheck safety, distance and witnesses.
@@ -119,6 +126,29 @@ export class MockGameApi {
       if (this.recordingAccepted) this.sessions.get(id).npcs.add(npcId);
       return this.recordingAccepted;
     });
+  }
+  startNpcHostility(id, npcId, spec) {
+    return this._call('startNpcHostility', { id, npcId, spec }, () => this._startAgency(id, npcId, spec, 'hostile'));
+  }
+  startNpcFlee(id, npcId, spec) {
+    return this._call('startNpcFlee', { id, npcId, spec }, () => this._startAgency(id, npcId, spec, 'flee'));
+  }
+  _startAgency(id, npcId, spec, kind) {
+    if (this.npcTasks.has(npcId)) return false;
+    const lease = { kind, expiresAtMs: spec.expiresAtMs, previous: this.npcDispositions.get(npcId) };
+    this.npcTasks.set(npcId, lease); this.sessions.get(id).agency.set(npcId, lease);
+    if (kind === 'hostile') { this.npcDispositions.set(npcId, 'hostile'); this.npcDispositionOwners.set(npcId, lease); }
+    return true;
+  }
+  _releaseAgency(npcId, lease) {
+    if (this.npcTasks.get(npcId) === lease) this.npcTasks.delete(npcId);
+    if (this.npcDispositionOwners.get(npcId) === lease) {
+      if (this.npcDispositions.get(npcId) === 'hostile') {
+        if (lease.previous === undefined) this.npcDispositions.delete(npcId);
+        else this.npcDispositions.set(npcId, lease.previous);
+      }
+      this.npcDispositionOwners.delete(npcId);
+    }
   }
   speakNpcLine(id, npcId, line) {
     return this._call('speakNpcLine', { id, npcId, line }, () => this.speechAccepted);
@@ -170,6 +200,9 @@ export class MockGameApi {
   }
   sweep(nowMs) {
     for (const session of this.sessions.values()) {
+      for (const [npcId, lease] of session.agency) if (nowMs >= lease.expiresAtMs) {
+        this._releaseAgency(npcId, lease); session.agency.delete(npcId);
+      }
       if (nowMs >= session.streamDeadline) session.stream = false;
       if (nowMs >= session.animationDeadline) session.animation = false;
       for (const collection of [session.contacts, session.sounds]) {

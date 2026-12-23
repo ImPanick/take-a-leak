@@ -19,14 +19,15 @@ local function world()
 end
 local function npc(id,changes)
   local n={id=id,entity=id,position={x=1,y=0,z=0},alive=true,human=true,isPlayer=false,
-    missionProtected=false,canSeePlayer=true,role='bystander'}
+    missionProtected=false,canSeePlayer=true,role='bystander',taskAvailable=true,reactionAllowed=true,
+    hostilityAllowed=true,fleeAllowed=true,canIdentifySource=true,witnessedAct=true,perceivedContact=true}
   for k,v in pairs(changes or {}) do n[k]=v end; return n
 end
 local function boot(options)
   options=options or {}
   local f={clock=0,world=world(),keys={},pad=nil,frames={},unloads={},calls={},blocks={},resources={},
     nextId=0,animation=nil,loaded=true,npcs={},wanted=options.wanted or 0,validActor=true,validNpc=true,
-    drawCount=0,fail={},nativeCalls=0,profileLoads=0}
+    drawCount=0,fail={},nativeCalls=0,profileLoads=0,agency={},tasks={},dispositions={},dispositionOwners={}}
   local function call(kind,...)
     f.calls[#f.calls+1]={kind=kind,args={...},at=f.clock}
     if f.fail[kind] then error('injected '..kind..' failure') end
@@ -86,6 +87,26 @@ local function boot(options)
     local group,leaf=options.missing:match('^(.-)%.(.*)$')
     if group then vh[group][leaf]=nil else vh[options.missing]=nil end
   end
+  local function agencyToken(kind,s,n,ms,spec)
+    call(kind,n.id,spec)
+    if f.tasks[n.id] then return nil end
+    local id=token(kind..'Token',ms)
+    f.agency[id]={npcId=n.id,kind=kind,previous=f.dispositions[n.id],sessionId=s.id}; f.tasks[n.id]=id
+    if kind=='hostile' then f.dispositions[n.id]='hostile';f.dispositionOwners[n.id]=id end
+    return id
+  end
+  local function stopAgency(id)
+    stop(id)
+    local lease=f.agency[id]
+    if lease then
+      if f.tasks[lease.npcId]==id then f.tasks[lease.npcId]=nil end
+      if f.dispositionOwners[lease.npcId]==id then
+        if f.dispositions[lease.npcId]=='hostile' then f.dispositions[lease.npcId]=lease.previous end
+        f.dispositionOwners[lease.npcId]=nil
+      end
+    end
+    f.agency[id]=nil
+  end
   local providers={
     world=function() if options.worldError then error('world read') end; return f.world end,
     sameActor=function(_,entity,id,epoch)
@@ -95,6 +116,15 @@ local function boot(options)
     visible=function() return not options.occluded end,
     nearby=function() call('nearby'); return f.npcs end,
     sameNpc=function() return f.validNpc end,
+    hostile=function(s,n,w,ms,at,spec) return agencyToken('hostile',s,n,ms,spec) end,stopHostile=stopAgency,
+    flee=function(s,n,w,ms,at,spec) return agencyToken('flee',s,n,ms,spec) end,stopFlee=stopAgency,
+    clearAgency=function(sessionId)
+      local failed=false
+      for id,lease in pairs(f.agency) do if lease.sessionId==sessionId then
+        local ok=pcall(stopAgency,id); if not ok then failed=true end
+      end end
+      if failed then error('partial agency cleanup') end
+    end,
     record=function(s,n,w,ms) call('record',n.id); if options.recordUnsupported then return nil end; return token('recordToken',ms) end,
     stopRecord=stop,
     offend=function(s,n,w,ms) call('offend',n.id); return token('offenseToken',ms) end, stopOffense=stop,
@@ -138,12 +168,17 @@ local function boot(options)
   setmetatable(env,{__index=function(_,key) error('unavailable sandbox global: '..tostring(key)) end,
     __newindex=function(_,key) error('unexpected global write: '..tostring(key)) end})
   local mod=assert(loadfile(root..'/main.lua','t',env))()
-  f.frame=function(now)
+  f.nativeSweep=function(now)
     f.clock=now
     if type(now)=='number' then
-      for id,item in pairs(f.resources) do if now>=item.expires then f.resources[id]=nil end end
+      for id,item in pairs(f.resources) do if now>=item.expires then
+        if f.agency[id] then stopAgency(id) else f.resources[id]=nil end
+      end end
       if f.animation and now>=f.animation.expires then f.animation=nil end
     end
+  end
+  f.frame=function(now)
+    f.nativeSweep(now)
     for _,fn in ipairs(f.frames) do fn() end
   end
   f.unload=function() for _,fn in ipairs(f.unloads) do fn('reload') end end
@@ -164,8 +199,10 @@ end
 
 if arg[2]=='--demo' then
   print('Take a Leak: offline Lua gameplay demo (original fake host, no game)')
-  local m,f=boot({speechUnsupported=true})
-  f.npcs={npc('civilian'),npc('cop',{role='police'})}
+  local m,f=boot({speechUnsupported=true,change=function(p)
+    p.npcAgencyReviewed=true; p.hostilityReviewed=true; p.fleeReviewed=true
+  end})
+  f.npcs={npc('a'),npc('victim-1'),npc('b'),npc('cop',{role='police'})}
   f.begin()
   print('P press simulated -> animated start -> loop + clothed stylized arc')
   print('Stream duration: '..m.status().gameplay.streamDurationMs..' ms')
@@ -173,6 +210,7 @@ if arg[2]=='--demo' then
   eq(m.status().gameplay.reason,'completed'); eq(f.resourcesLeft(),0)
   print('Animated phases: '..f.count('animate')..'; sound phases: '..f.count('fileAudio'))
   print('Civilian recordings: '..f.count('record')..'; caption fallback: '..f.count('caption'))
+  print('Mock hostile reactions: '..f.count('hostile')..'; fleeing: '..f.count('flee')..'; disgust: '..f.count('offend'))
   print('Mock wanted level: '..f.wanted..'; wanted increases: '..f.count('wanted'))
   print('Completed; resources remaining: '..f.resourcesLeft())
   return
@@ -476,6 +514,132 @@ test('2,000 mixed frames preserve bounded resources and cleanup',function()
     f.frame(i*16); assert(f.resourcesLeft()<=128)
   end
   f.unload(); eq(f.resourcesLeft(),0); eq(f.animation,nil)
+end)
+
+local function policy(cfg)
+  local m,f=boot({defaultProfile=true}); local R=f.require('tal.reactions')
+  local c={seed=1337,encounterId=1,worldId='mock-world-1',playerId='player'}
+  for k,v in pairs(cfg or {}) do c[k]=v end
+  return R.new(c),R
+end
+local supported={hostile=true,flee=true,record=true,disgust=true}
+local function enableAgency(p) p.npcAgencyReviewed=true; p.hostilityReviewed=true; p.fleeReviewed=true end
+for _,probability in ipairs({0,1}) do for _,event in ipairs({'witness','contact'}) do
+  test('exact hostility probability '..probability..' for '..event,function()
+    for i=1,100 do
+      local p=policy({witnessProbability=probability,victimProbability=probability})
+      local result=p:resolve(npc('prob-'..i),event,0,supported,true,true)
+      eq(result.action=='hostile',probability==1)
+    end
+  end)
+end end
+test('seeded Lua frequencies and UTF-8 vectors match portable implementation',function()
+  local p,R=policy();local w,v=0,0
+  for i=0,9999 do local r=R.actorRoll(1337,1,'mock-world-1','civilian-'..i)
+    if r<.3 then w=w+1 end; if r<.6 then v=v+1 end
+  end
+  eq(w,3005);eq(v,5991)
+  eq(R.actorRoll(1337,1,'mock-world-1','a'),0.013587058521807194)
+  eq(R.actorRoll(1337,1,'mock-world-1','Unicode-å'),0.21351745421998203)
+end)
+test('Lua contact escalation reuses the roll and respects an active recording lease',function()
+  local p=policy();local n=npc('victim-1')
+  local a=p:resolve(n,'witness',0,{hostile=true,record=true},true,true);eq(a.action,'record')
+  eq(p:resolve(n,'contact',100,supported,true,true).action,nil)
+  local b=p:resolve(n,'contact',3000,supported,true,true);eq(b.action,'hostile');eq(a.roll,b.roll)
+  eq(p:resolve(n,'contact',7000,supported,true,true).action,nil);eq(p:hostileCount(),1)
+end)
+test('resolved hostility cannot be rerolled by victim escalation or repeated frames',function()
+  local p=policy({witnessProbability=1});local n=npc('a')
+  eq(p:resolve(n,'witness',0,supported,true,true).action,'hostile')
+  for i=1,100 do eq(p:resolve(n,'contact',4000+i,supported,true,true).action,nil) end
+  eq(p:hostileCount(),1)
+end)
+test('Lua policy excludes unperceived events, cops, mission entities and existing hostiles',function()
+  for _,changes in ipairs({{canSeePlayer=false},{witnessedAct=false},{missionProtected=true},
+    {isPlayer=true},{role='police'},{role='hostile'}}) do
+    local p=policy();eq(p:resolve(npc('a',changes),'witness',0,supported,true,true),nil);eq(p:has('a'),false)
+  end
+  local p=policy();eq(p:resolve(npc('a'),'witness',0,supported,true,false),nil)
+  eq(p:resolve(npc('a',{perceivedContact=false}),'contact',0,supported,true,true),nil)
+  eq(p:resolve(npc('a',{canSeePlayer=false,canIdentifySource=false}),'contact',0,supported,true,true),nil)
+end)
+test('Lua active or unknown task/context flags veto NPC task changes',function()
+  for _,changes in ipairs({{taskAvailable=false},{reactionAllowed=false},{taskAvailable='unknown'}}) do
+    local p=policy({witnessProbability=1});eq(p:resolve(npc('a',changes),'witness',0,supported,true,true).action,nil)
+    eq(p:hostileCount(),0)
+  end
+end)
+test('Lua cap covers the whole encounter and nonhostile alternatives stay distinct',function()
+  local p=policy({witnessProbability=1});local hostile=0
+  for i=0,99 do local r=p:resolve(npc('crowd-'..i),'witness',i*4000,supported,true,true)
+    if r.action=='hostile' then hostile=hostile+1 end
+  end;eq(hostile,1)
+  local choices={}
+  for i=0,99 do local q=policy({witnessProbability=0});local n=npc('actor-'..i)
+    choices[q:resolve(n,'witness',0,supported,true,true).action]=true
+    eq(q:resolve(n,'witness',5000,supported,true,true).action,nil)
+  end
+  eq(choices.record,true);eq(choices.disgust,true);eq(choices.flee,true)
+  local q=policy({witnessProbability=1,maxHostile=0})
+  assert(q:resolve(npc('a'),'witness',0,supported,true,true).action~='hostile')
+end)
+test('Lua entry point requests only one scoped hostile reaction in a crowd',function()
+  local m,f=boot({change=function(p) enableAgency(p);p.settings={witnessHostilityProbability=1} end})
+  for i=1,12 do f.npcs[i]=npc('crowd-'..i) end;f.npcs[13]=npc('cop',{role='police'})
+  f.dispositions['crowd-1']='calm';f.begin();f.to(1200)
+  eq(f.count('hostile'),1);eq(f.wanted,1);eq(f.count('wanted'),1)
+  local spec=f.first('hostile').args[2];eq(spec.respectExistingTasks,true);eq(spec.forceDamage,false);eq(spec.allowWeapons,false)
+  f.keys.P=true;f.frame(1216);eq(f.resourcesLeft(),0);eq(next(f.tasks),nil);eq(f.dispositions['crowd-1'],'calm')
+end)
+test('Lua direct victim default is 60 percent and uses the same actor sample',function()
+  local m,f=boot({change=enableAgency});f.hit=hit('npc');f.hit.npc=npc('victim-1');f.hit.visibleClothing=true
+  f.begin();f.to(900);eq(f.count('hostile'),1);eq(f.count('contactReaction'),0)
+  f.unload();eq(next(f.tasks),nil);eq(f.resourcesLeft(),0)
+end)
+test('Lua victim escalation waits until the owned recording task ends',function()
+  local m,f=boot({change=function(p) enableAgency(p);p.fleeReviewed=false;p.providers.offend=nil end})
+  local n=npc('victim-1');f.npcs={n};f.begin();eq(f.count('record'),1)
+  f.hit=hit('npc');f.hit.npc=n;f.hit.visibleClothing=true;f.to(1800);eq(f.count('hostile'),0)
+  f.to(3500);eq(f.count('hostile'),1);f.unload();eq(f.resourcesLeft(),0)
+end)
+test('Lua SDK hostility requires both reviewed capability and scoped cleanup',function()
+  for _,change in ipairs({function(p) p.hostilityReviewed=false end,function(p) p.providers.stopHostile=nil end,
+    function(p) p.npcAgencyReviewed=false end,function(p) p.providers.clearAgency=nil end}) do
+    local m,f=boot({change=function(p) enableAgency(p);p.settings={witnessHostilityProbability=1};change(p) end})
+    f.npcs={npc('a')};f.begin();eq(f.count('hostile'),0);eq(m.getCapabilities().hostility,false)
+  end
+end)
+test('Lua actor agency vetoes task replacement and police never use hostility',function()
+  local m,f=boot({change=function(p) enableAgency(p);p.settings={witnessHostilityProbability=1} end})
+  f.npcs={npc('busy',{taskAvailable=false}),npc('unknown',{reactionAllowed='unknown'}),npc('cop',{role='police'})}
+  f.begin();eq(f.count('hostile'),0);eq(f.count('record'),0);eq(f.count('offend'),0);eq(f.wanted,1)
+end)
+test('Lua partially failed hostile dispatch is not replayed',function()
+  local m,f=boot({change=function(p) enableAgency(p);p.settings={witnessHostilityProbability=1} end})
+  f.npcs={npc('a')};f.fail.hostile=true;f.begin();f.to(1200);eq(f.count('hostile'),1)
+  f.unload();eq(f.resourcesLeft(),0)
+end)
+test('Lua cleanup preserves a foreign task/disposition that replaced its own',function()
+  local m,f=boot({change=function(p) enableAgency(p);p.settings={witnessHostilityProbability=1} end})
+  f.npcs={npc('a')};f.begin();f.tasks.a='foreign';f.dispositions.a='foreign';f.unload()
+  eq(f.tasks.a,'foreign');eq(f.dispositions.a,'foreign');eq(f.resourcesLeft(),0)
+  local m2,f2=boot({change=function(p) enableAgency(p);p.settings={witnessHostilityProbability=1} end})
+  f2.npcs={npc('a')};f2.begin();f2.tasks.a='foreign';f2.unload()
+  eq(f2.tasks.a,'foreign');eq(f2.dispositions.a,nil)
+end)
+test('Lua cleanup backstop removes a hostile start that threw before returning its token',function()
+  local m,f=boot({change=function(p)
+    enableAgency(p);p.settings={witnessHostilityProbability=1}
+    local original=p.providers.hostile
+    p.providers.hostile=function(...) original(...); error('after acquiring owned lease') end
+  end})
+  f.npcs={npc('a')};f.begin();f.to(900);eq(f.count('hostile'),1)
+  f.unload();eq(f.resourcesLeft(),0);eq(next(f.tasks),nil);eq(f.dispositions.a,nil)
+end)
+test('Lua native watchdog expires hostility without a script frame',function()
+  local m,f=boot({change=function(p) enableAgency(p);p.settings={witnessHostilityProbability=1} end})
+  f.npcs={npc('a')};f.begin();f.nativeSweep(4000);eq(next(f.tasks),nil);eq(f.dispositions.a,nil)
 end)
 print('SDK_TESTS passed='..passed..' failed='..failed)
 if failed>0 then os.exit(1) end

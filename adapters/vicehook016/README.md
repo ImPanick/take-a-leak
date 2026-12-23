@@ -1,6 +1,6 @@
 # Experimental Lua gameplay adapter
 
-Version 0.4.0 implements an original Lua start/loop/end interaction, duration randomization, input/cancellation, safe-state guards, cooldown, witness/contact processing, and SDK-owned cleanup. It does not need a JavaScript bridge. The shipped `profile.lua` is disabled because no verified target safety mapping or reviewed native animation profile is available.
+Version 0.5.0 implements an original Lua start/loop/end interaction, duration randomization, input/cancellation, safe-state guards, cooldown, witness/contact processing, seeded civilian choices (30% witness / 60% victim hostility, one hostile request per act), and SDK-owned cleanup. It does not need a JavaScript bridge. The shipped `profile.lua` is disabled because no verified target safety mapping or reviewed native animation profile is available.
 
 The documented entry point is `scripts/take-a-leak/main.lua`, with its `tal/` modules and `profile.lua`. Only ViceHook 0.16.0 / Lua API 2 is accepted. Its pinned public source is `b0992801087c635fb814ad86db1603e0095e791e`; `sdk.lock.json` records the checked documentation identities. No SDK/runner/game binaries, native catalogue, game identifiers or media are included.
 

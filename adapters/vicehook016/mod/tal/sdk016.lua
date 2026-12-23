@@ -53,6 +53,9 @@ function M.new(vh,profile)
   caps.clothingContact=caps.groundContact and profile.localizedClothingReviewed==true and profile.preservesExistingWetness==true and type(p.sameNpc)=="function"
   caps.contactReaction=caps.trace and profile.npcTasksReviewed==true and type(p.contactReaction)=="function" and type(p.stopContactReaction)=="function" and type(p.sameNpc)=="function"
   caps.splash=profile.nativeSplashReviewed==true and type(p.splash)=="function" and type(p.stopSplash)=="function"
+  caps.agency=profile.npcAgencyReviewed==true and profile.npcTasksReviewed==true and type(p.sameNpc)=="function" and type(p.clearAgency)=="function"
+  caps.hostility=caps.agency and profile.hostilityReviewed==true and type(p.hostile)=="function" and type(p.stopHostile)=="function"
+  caps.flee=caps.agency and profile.fleeReviewed==true and type(p.flee)=="function" and type(p.stopFlee)=="function"
   local owned={}; local currentWorld=nil
   local api={reasons=reasons}
   function api.capabilities() local out={}; for k,v in pairs(caps) do out[k]=v==true end; return out end
@@ -184,11 +187,25 @@ function M.new(vh,profile)
   end
   function api.nearby(w,radius,limit) if caps.nearby then return p.nearby(w,radius,limit) end; return {} end
   local function npcTask(s,n,w,ms,now,start,stop,kind)
-    if p.sameNpc(vh,n,w.worldId)~=true then return false end
+    if n.taskAvailable~=true or n.reactionAllowed~=true or p.sameNpc(vh,n,w.worldId)~=true then return false end
     return resource(s,kind,start(s,n,w,ms,now),stop,now+ms)
   end
   function api.record(s,n,w,ms,now) return npcTask(s,n,w,ms,now,p.record,p.stopRecord,"record") end
   function api.offend(s,n,w,ms,now) return npcTask(s,n,w,ms,now,p.offend,p.stopOffense,"offense") end
+  function api.hostile(s,n,w,ms,now)
+    if n.hostilityAllowed~=true then return false end
+    return npcTask(s,n,w,ms,now,function(ss,nn,ww,ttl,at)
+      return p.hostile(ss,nn,ww,ttl,at,{respectExistingTasks=true,allowWeapons=false,forceDamage=false,
+        changeWantedLevel=false,maxDistanceMeters=8,scopedDisposition=true})
+    end,p.stopHostile,"hostile")
+  end
+  function api.flee(s,n,w,ms,now)
+    if n.fleeAllowed~=true then return false end
+    return npcTask(s,n,w,ms,now,function(ss,nn,ww,ttl,at)
+      return p.flee(ss,nn,ww,ttl,at,{respectExistingTasks=true,allowWeapons=false,forceDamage=false,
+        changeWantedLevel=false,maxDistanceMeters=8,scopedDisposition=true})
+    end,p.stopFlee,"flee")
+  end
   function api.speak(s,n,line,ms,now)
     return npcTask(s,n,currentWorld,ms,now,function(ss,nn,ww,tt,at) return p.speak(ss,nn,line,tt,at) end,p.stopSpeech,"speech")
   end
@@ -228,6 +245,10 @@ function M.new(vh,profile)
     local failures={}
     local ok,err=pcall(clear,r)
     if not ok then failures[#failures+1]=tostring(err) end
+    if caps.agency then
+      local good,msg=pcall(p.clearAgency,s.id) -- Backstop for starts that threw before returning a handle.
+      if not good then failures[#failures+1]=tostring(msg) end
+    end
     r.arc=false
     if r.clip then
       if same(s) then

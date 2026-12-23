@@ -32,5 +32,8 @@
     "files": {
       "docs/lua-api.md": "724f2fd173251acf8e2724b6d6c2725d3e39cd18"
     }
-  }
+  },
+  "npcAgencyImplemented": true,
+  "nativeHostilityMappingVerified": false,
+  "reactionPolicyVersion": 1
 }

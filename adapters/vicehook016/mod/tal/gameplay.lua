@@ -1,5 +1,6 @@
 -- Original MIT Lua gameplay implementation; the JavaScript core is not required.
 local M={}
+local Reactions=require("tal.reactions")
 local function finite(v) return type(v)=="number" and v==v and v>=0 and v<math.huge end
 local function id(v) return type(v)=="string" and #v>0 and #v<=128 and not v:find("[%c]") end
 local function pos(v)
@@ -27,17 +28,20 @@ end
 
 local defaults={warmupMs=250,endingMs=250,cooldownMs=3000,debounceMs=200,loadTimeoutMs=2500,
   maxGapMs=750,radius=12,scanMs=200,npcCooldownMs=15000,maxNpcs=6,memoryLimit=512,
-  traceMs=100,contactMs=250,targetMs=500,contactLifetimeMs=1200,contactBudget=24}
+  traceMs=100,contactMs=250,targetMs=500,contactLifetimeMs=1200,contactBudget=24,
+  witnessHostilityProbability=0.30,victimHostilityProbability=0.60,maxHostileReactions=1,reactionSeed=1337}
 local ranges={warmupMs={1,3000},endingMs={1,2000},cooldownMs={200,60000},debounceMs={1,2000},
   loadTimeoutMs={100,10000},maxGapMs={50,2000},radius={1,100},scanMs={100,10000},
   npcCooldownMs={1000,120000},maxNpcs={1,16},memoryLimit={1,4096},traceMs={50,2000},
-  contactMs={100,5000},targetMs={100,10000},contactLifetimeMs={100,3000},contactBudget={1,64}}
+  contactMs={100,5000},targetMs={100,10000},contactLifetimeMs={100,3000},contactBudget={1,64},
+  witnessHostilityProbability={0,1},victimHostilityProbability={0,1},maxHostileReactions={0,3},reactionSeed={0,2147483646}}
 function M.new(api, settings, random)
   local cfg={}
   for k,v in pairs(defaults) do cfg[k]=v end
   for k,v in pairs(settings or {}) do
     local r=ranges[k]
-    assert(r and finite(v) and v>=r[1] and v<=r[2] and (k=="radius" or v%1==0),"invalid setting: "..tostring(k))
+    assert(r and finite(v) and v>=r[1] and v<=r[2] and
+      (k=="radius" or k=="witnessHostilityProbability" or k=="victimHostilityProbability" or v%1==0),"invalid setting: "..tostring(k))
     cfg[k]=v
   end
   random=random or math.random
@@ -70,8 +74,33 @@ function M.new(api, settings, random)
     return type(n)=="table" and id(n.id) and n.entity~=nil and n.id~=w.player.id and
       n.alive==true and n.human==true and n.isPlayer==false and n.missionProtected==false and
       pos(n.position) and distance(n.position,w.player.position)<=cfg.radius and
-      (not needSight or n.canSeePlayer==true) and
+      (not needSight or (n.canSeePlayer==true and n.witnessedAct==true)) and
       (n.role=="bystander" or n.role=="hostile" or n.role=="police")
+  end
+  local function civilian(n,w,now,event)
+    local caps=session.caps
+    local choices={hostile=caps.agency and caps.hostility,flee=caps.agency and caps.flee,
+      record=event=="witness" and caps.recording,
+      disgust=event=="contact" and caps.contactReaction or event=="witness" and caps.offense}
+    local plan=session.encounter:resolve(n,event,now,choices,caps.agency,true)
+    if not plan then return end
+    if not session.chatter[n.id] and session.chatterCount<cfg.memoryLimit then
+      session.chatter[n.id]=true; session.chatterCount=session.chatterCount+1
+      local spoken=false
+      if caps.speech and n.taskAvailable==true and n.reactionAllowed==true then
+        spoken=optional(function() return api.speak(session,n,"What the fuck!?",2000,now) end)==true
+      end
+      if not spoken and caps.captions then optional(function() api.caption(session,n,"What the fuck!?",2000,now) end) end
+    end
+    if plan.action=="hostile" then optional(function() api.hostile(session,n,w,3000,now) end)
+    elseif plan.action=="flee" then optional(function() api.flee(session,n,w,3000,now) end)
+    elseif plan.action=="record" then
+      local accepted=optional(function() return api.record(session,n,w,3000,now) end)
+      if accepted==false and choices.disgust then optional(function() api.offend(session,n,w,3000,now) end) end
+    elseif plan.action=="disgust" then
+      if event=="contact" then optional(function() api.contactReaction(session,n,w,1500,now) end)
+      else optional(function() api.offend(session,n,w,3000,now) end) end
+    end
   end
   local function witnesses(w,now)
     if now<session.nextScan then return end
@@ -106,14 +135,7 @@ function M.new(api, settings, random)
         -- Mark before optional dispatch so a partial failure is never replayed.
         session.witnesses[n.id]=true; session.witnessCount=session.witnessCount+1
         history[k]=now+cfg.npcCooldownMs; historyCount=historyCount+1; count=count+1
-        if n.role~="police" then
-          local recorded=false
-          if session.caps.recording then recorded=optional(function() return api.record(session,n,w,3000,now) end)==true end
-          local spoken=false
-          if session.caps.speech then spoken=optional(function() return api.speak(session,n,"What the fuck!?",2000,now) end)==true end
-          if not spoken and session.caps.captions then optional(function() api.caption(session,n,"What the fuck!?",2000,now) end) end
-          if not recorded and session.caps.offense then optional(function() api.offend(session,n,w,3000,now) end) end
-        end
+        if n.role=="bystander" then civilian(n,w,now,"witness") end
         if count>=cfg.maxNpcs then break end
       end
     end
@@ -131,9 +153,19 @@ function M.new(api, settings, random)
     if hit.kind=="npc" then
       if not validNpc(hit.npc,w,false) or hit.visibleClothing~=true then return end
       key="npc:"..hit.npc.id
-      if session.caps.contactReaction and not session.contacts[hit.npc.id] and session.contactCount<8 then
-        session.contacts[hit.npc.id]=true; session.contactCount=session.contactCount+1
-        optional(function() api.contactReaction(session,hit.npc,w,1800,now) end)
+      local n=hit.npc
+      local canReact=session.caps.contactReaction or (session.caps.agency and (session.caps.hostility or session.caps.flee))
+      local known=session.encounter:has(n.id)
+      local historyKey=w.worldId.."\0"..n.id
+      local identified=n.canSeePlayer==true or n.canIdentifySource==true
+      if canReact and n.role=="bystander" and identified and n.perceivedContact==true and
+        (known or (not history[historyKey] and historyCount<cfg.memoryLimit)) and
+        (session.contacts[n.id] or session.contactCount<8) then
+        if not session.contacts[n.id] then
+          session.contacts[n.id]=true; session.contactCount=session.contactCount+1
+          if not known then history[historyKey]=now+cfg.npcCooldownMs; historyCount=historyCount+1 end
+        end
+        civilian(n,w,now,"contact")
       end
     elseif hit.kind~="ground" then return end
     if session.contactUsed>=cfg.contactBudget or now<session.nextContact or
@@ -150,7 +182,7 @@ function M.new(api, settings, random)
   function object:status()
     return {state=state,reason=reason,sessionId=session and session.id or nil,streamDurationMs=duration,
       cooldownRemainingMs=math.max(0,cooldown-(last or 0)),lastError=errorText,optionalError=optionalError,
-      gameplayImplemented=true,runtimeValidated=false}
+      gameplayImplemented=true,runtimeValidated=false,hostileReactions=session and session.encounter:hostileCount() or 0}
   end
   function object:tick(now,w,input)
     if state=="disposed" then return self:status() end
@@ -215,6 +247,10 @@ function M.new(api, settings, random)
         session={id="tal-lua-"..sequence,worldId=w.worldId,playerId=w.player.id,entity=w.player.entity,
           duration=duration,caps=caps,witnesses={},witnessCount=0,wantedAttempted=false,nextScan=now,
           contacts={},contactCount=0,nextTrace=now,nextContact=now,contactAt={},contactKeys=0,contactUsed=0}
+        session.chatter={}; session.chatterCount=0
+        session.encounter=Reactions.new({seed=cfg.reactionSeed,encounterId=sequence,worldId=w.worldId,playerId=w.player.id,
+          witnessProbability=cfg.witnessHostilityProbability,victimProbability=cfg.victimHostilityProbability,
+          maxHostile=cfg.maxHostileReactions,limit=cfg.memoryLimit})
         phaseAt=now; state="loading"; reason="loading_animation"
         api.prepare(session,w,now)
       end

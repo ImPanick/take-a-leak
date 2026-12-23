@@ -1,3 +1,13 @@
+# Civilian agency validation (0.5.0)
+
+The full offline pipeline passes **275 JavaScript/Python checks** (222 JavaScript and 53 Python), plus **154 Lua entry-point cases**. The same 154 Lua cases are repeated from the extracted package. That is **429 distinct cases**, with packaged repetitions reported separately. No cases are skipped.
+
+The reaction addition covers exact 0%/100% probabilities, defaults of 30% witnessed / 60% direct-victim hostility, matching UTF-8 seeded vectors and 10,000-actor frequencies, one roll across witness/contact escalation, no repeated hostile dispatch, active/unknown task vetoes, mission and police separation, capability refusal, crowd caps, distinct alternatives, uncertain starts, finite watchdog expiry, cancellation and preserving another owner's replacement. New synthetic staging cases cover migrating the 0.4 script layout and refusing a foreign reaction module.
+
+`python3 tools/vicehook_sdk.py all --lua /path/to/lua --output /path/to/fresh-gameplay.zip` runs the complete checks and mock demo through the same main.lua entry point. The demo includes one scoped hostile reaction and finishes with zero resources. Native hostility/fleeing capability remains disabled in the distributed profile; none of these results establishes live game compatibility. See [the reaction guide](../docs/NPC_REACTIONS.md) for the exact integration boundary.
+
+Earlier validation below is historical.
+
 # Current Lua gameplay validation (0.4.0)
 
 The full offline pipeline passes **233 JavaScript/Python checks** (182 gameplay/input/presentation and 51 installation checks), plus **135 Lua entry-point cases**. The same 135 Lua cases are repeated from the extracted script package. This is **368 distinct test cases**; packaged repetitions are reported separately. No cases are skipped. The uniform-duration case tests every one of the 2,501 millisecond buckets, and a separate stress case runs 2,000 mixed frames.

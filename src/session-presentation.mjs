@@ -4,11 +4,12 @@ const id = x => typeof x === 'string' && x.length > 0 && x.length <= 128;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export class SessionPresentation {
-  constructor(api, session, config, contactHistory) {
+  constructor(api, session, config, contactHistory, onContact = null) {
     this.api = api;
     this.session = session;
     this.config = config;
     this.history = contactHistory;
+    this.onContact = onContact;
     this.error = null;
     this.soundAttempted = false;
     this.soundDisabled = false;
@@ -64,7 +65,8 @@ export class SessionPresentation {
     const canWetClothing = c.contactEffectsEnabled && caps.localizedClothingWetness === true &&
       caps.preservesExistingWetness === true;
     const canSplash = c.splashSoundEnabled && caps.nativeSplashSound === true;
-    const canReact = c.reactionsEnabled && c.contactReactionsEnabled && caps.contactReaction === true;
+    const canReact = c.reactionsEnabled && c.contactReactionsEnabled && (caps.contactReaction === true ||
+      (caps.npcAgency === true && (caps.npcHostility === true || caps.npcFlee === true)));
     if (this.traceDisabled || nowMs < this.nextTraceAt || caps.streamTracing !== true ||
         typeof api.traceStreamImpact !== 'function' || typeof api.clearContactEffects !== 'function' ||
         !(canWetGround || canWetClothing || canSplash || canReact)) return;
@@ -81,7 +83,10 @@ export class SessionPresentation {
     }
     const impact = this._impact(raw, world);
     if (!impact) return;
-    if (impact.targetNpcId && canReact) this._react(impact, nowMs);
+    if (impact.targetNpcId && canReact) {
+      if (this.onContact) this._call(() => this.onContact(impact.npc, world, nowMs));
+      else this._react(impact, nowMs);
+    }
     if (nowMs - this.lastEffectAt < c.contactEffectCooldownMs || this.batches >= c.contactBatchLimit) return;
     const key = impact.targetKey;
     if (this.effectTargets.has(key) && nowMs - this.effectTargets.get(key) < c.contactTargetCooldownMs) return;
@@ -126,6 +131,7 @@ export class SessionPresentation {
       clothingSlot = raw.clothingSlot;
     } else return null;
     return Object.freeze({ kind: raw.kind, sessionId: s.id, worldId: s.worldId, targetNpcId, clothingSlot,
+      npc: targetNpcId ? Object.freeze({ ...raw.npc }) : null,
       targetKey: targetNpcId ? `npc:${targetNpcId}` : 'ground',
       position: Object.freeze({ x: raw.position.x, y: raw.position.y, z: raw.position.z }),
       normal: Object.freeze({ x: raw.normal.x / length, y: raw.normal.y / length, z: raw.normal.z / length }),

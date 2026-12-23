@@ -71,3 +71,8 @@ Witness identity is deduplicated per act and across acts using world/entity IDs.
 ## Before enabling a real adapter
 
 Record the public runtime documentation, supported game/runtime versions, entrypoint and mods path, license/access requirements, actual native animation dictionary and clip, emitter mapping, task ownership strategy, and each supported optional capability. Visually verify no nudity and no outfit changes. Exercise cancellation, death, vehicle entry, animation interruption, scene changes, NPC visibility, existing wanted levels, and unload in the legitimate offline runtime. Run the portable tests against the adapter's own harness. Only then add a reviewed production installer manifest. The current prototype has not completed these runtime checks.
+
+
+## Civilian encounter decisions (0.5)
+
+[The NPC reaction contract](NPC_REACTIONS.md) specifies 30% witness / 60% victim defaults, a single seeded actor roll, one hostile request per act by default, live event/agency facts, optional capability flags, scoped task/disposition ownership, finite expiry and cancellation. Unknown event/context facts must suppress NPC mutations. Native hostility and fleeing remain disabled without a verified legitimate mapping.

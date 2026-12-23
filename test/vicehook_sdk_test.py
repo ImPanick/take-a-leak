@@ -205,6 +205,30 @@ class ViceHookSyntheticInstallTests(unittest.TestCase):
                 sdk.build_package(self.base/'unsafe-default.zip')
         self.assertFalse((self.base/'unsafe-default.zip').exists())
 
+    def test_previous_gameplay_layout_can_add_the_reaction_module(self):
+        payload=sdk.read_package(self.archive)
+        self.target.mkdir()
+        for name in sdk.PRE_HOSTILITY_SOURCES:
+            path=self.target/name
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(payload[name])
+        receipt={'owner':sdk.OWNER,'schemaVersion':2,
+                 'files':{name:sdk.digest(payload[name]) for name in sdk.PRE_HOSTILITY_SOURCES}}
+        (self.target/sdk.RECEIPT).write_text(json.dumps(receipt))
+        sdk.stage(self.archive,self.root,mock=True,action='update')
+        self.assertTrue((self.target/'tal/reactions.lua').is_file())
+
+    def test_previous_layout_cannot_replace_a_foreign_reaction_module(self):
+        self.install()
+        receipt_path=self.target/sdk.RECEIPT
+        receipt=json.loads(receipt_path.read_text());receipt['files'].pop('tal/reactions.lua')
+        receipt_path.write_text(json.dumps(receipt))
+        (self.target/'tal/reactions.lua').write_text('-- belongs to another owner')
+        before=self.snapshot()
+        with self.assertRaisesRegex(safe.InstallError,'unrelated file'):
+            sdk.stage(self.archive,self.root,mock=True,action='update')
+        self.assertEqual(before,self.snapshot())
+
 
 if __name__ == '__main__':
     unittest.main()

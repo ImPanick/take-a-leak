@@ -1,6 +1,7 @@
 // Original portable logic. No engine imports, native hashes, game files or assets.
 // See game-api.d.ts and docs/ADAPTER_CONTRACT.md before writing a real adapter.
 import { SessionPresentation } from './session-presentation.mjs';
+import { EncounterReactions } from './encounter-reactions.mjs';
 
 export const DEFAULT_CONFIG = Object.freeze({
   warmupMs: 150,
@@ -18,6 +19,10 @@ export const DEFAULT_CONFIG = Object.freeze({
   npcCooldownMs: 15000,
   maxNpcsPerScan: 6,
   npcMemoryLimit: 512,
+  witnessHostilityProbability: 0.30,
+  victimHostilityProbability: 0.60,
+  maxHostileReactions: 1,
+  reactionSeed: 1337,
   allowConfrontation: false,
   allowPoliceWarning: false,
   policeWitnessWantedEnabled: true,
@@ -43,6 +48,8 @@ const RANGES = {
   reactionRadiusMeters: [0.1, 100], reactionScanMs: [100, 10000],
   reactionCooldownMs: [1, 60000], npcCooldownMs: [1, 120000],
   maxNpcsPerScan: [1, 16], npcMemoryLimit: [1, 4096],
+  witnessHostilityProbability: [0, 1], victimHostilityProbability: [0, 1],
+  maxHostileReactions: [0, 3], reactionSeed: [0, 2147483646],
   soundLeadInMs: [0, 1000], contactTraceMs: [50, 2000],
   contactEffectCooldownMs: [100, 5000], contactTargetCooldownMs: [100, 10000],
   contactLifetimeMs: [100, 3000], contactBatchLimit: [1, 64], contactTargetLimit: [1, 32],
@@ -69,8 +76,8 @@ export function validateConfig(overrides = {}) {
     } else {
       const [min, max] = RANGES[key];
       if (!Number.isFinite(value) || value < min || value > max ||
-          (key !== 'reactionRadiusMeters' && !Number.isInteger(value))) {
-        throw new RangeError(`${key} must be ${min}..${max}${key === 'reactionRadiusMeters' ? '' : ' (integer)'}`);
+          (!['reactionRadiusMeters', 'witnessHostilityProbability', 'victimHostilityProbability'].includes(key) && !Number.isInteger(value))) {
+        throw new RangeError(`${key} must be ${min}..${max}${['reactionRadiusMeters', 'witnessHostilityProbability', 'victimHostilityProbability'].includes(key) ? '' : ' (integer)'}`);
       }
     }
   }
@@ -147,6 +154,7 @@ export class UrinationController {
       reactionError: this._reactionError,
       effectsError: this._session?.presentation?.error ?? this._effectsError,
       streamDurationMs: this._sampledDurationMs,
+      hostileReactions: this._session?.encounter?.hostileCount ?? 0,
     });
   }
 
@@ -253,7 +261,13 @@ export class UrinationController {
       witnesses: new Set(),
       streamDurationMs: this._sampledDurationMs,
     };
-    this._session.presentation = new SessionPresentation(this.api, this._session, this.config, this._contactHistory);
+    this._session.encounter = new EncounterReactions({ seed: this.config.reactionSeed,
+      encounterId: this._sequence, worldId: world.worldId, playerId: world.player.id,
+      witnessProbability: this.config.witnessHostilityProbability, victimProbability: this.config.victimHostilityProbability,
+      maxHostile: this.config.maxHostileReactions, limit: this.config.npcMemoryLimit });
+    this._session.chatter = new Set();
+    this._session.presentation = new SessionPresentation(this.api, this._session, this.config, this._contactHistory,
+      (npc, context, now) => this._contactReaction(npc, context, now));
     this._effectsError = null;
     this._reactionError = null;
     this._phaseAt = nowMs;
@@ -316,8 +330,8 @@ export class UrinationController {
         this._reason = 'native_animation_end';
         this._phaseAt = nowMs;
       } else {
-        this._react(world, nowMs);
         session.presentation.tick(world, nowMs, remaining);
+        this._react(world, nowMs);
       }
     }
   }
@@ -350,6 +364,9 @@ export class UrinationController {
       for (const [id, at] of this._npcHistory) {
         if (nowMs - at >= this.config.npcCooldownMs) this._npcHistory.delete(id);
       }
+      for (const [id, at] of this._contactHistory) {
+        if (nowMs - at >= this.config.npcCooldownMs) this._contactHistory.delete(id);
+      }
       const candidates = this.api.nearbyNpcs(this.config.reactionRadiusMeters, 64);
       if (!Array.isArray(candidates)) throw new TypeError('nearbyNpcs must return an array');
       const eligible = [];
@@ -357,7 +374,7 @@ export class UrinationController {
       for (const npc of candidates.slice(0, 64)) {
         if (!validId(npc?.id) || seen.has(npc.id) || npc.id === world.player.id ||
             npc.alive !== true || npc.human !== true || npc.isPlayer !== false ||
-            npc.missionProtected !== false || npc.canSeePlayer !== true ||
+            npc.missionProtected !== false || npc.canSeePlayer !== true || npc.witnessedAct !== true ||
             !['bystander', 'hostile', 'police'].includes(npc.role) || !validPosition(npc.position)) continue;
         seen.add(npc.id);
         const distance = Math.hypot(npc.position.x - world.player.position.x,
@@ -376,7 +393,7 @@ export class UrinationController {
       let reacted = 0;
       for (const { npc } of eligible) {
         const key = JSON.stringify([world.worldId, npc.id]);
-        if (this._npcHistory.has(key) || session.witnesses.has(npc.id) ||
+        if (this._npcHistory.has(key) || this._contactHistory.has(key) || session.witnesses.has(npc.id) ||
             session.presentation.contactTargets.has(npc.id)) continue;
         if (this._npcHistory.size >= this.config.npcMemoryLimit ||
             session.witnesses.size >= this.config.npcMemoryLimit) break;
@@ -385,28 +402,15 @@ export class UrinationController {
         this._npcHistory.set(key, nowMs);
         session.witnesses.add(npc.id);
         this._lastReactionAt = nowMs;
-        let recording = false;
-        if (npc.role !== 'police') {
-          if (this.config.civilianRecordingEnabled && caps.npcRecording === true &&
-              typeof this.api.startNpcRecording === 'function' && kind !== 'confront') {
-            recording = this._optional(() => this.api.startNpcRecording(session.id, npc.id,
-              Object.freeze({ targetPlayerId: session.playerId, maxDurationMs: 3000 }))) === true;
+        if (npc.role === 'bystander') this._civilian(npc, world, nowMs, 'witness', supported);
+        else if (npc.taskAvailable === true && npc.reactionAllowed === true) {
+          if (npc.role !== 'police') this._dialogue(npc);
+          if (kind && typeof this.api.reactToOffense === 'function') {
+            this._optional(() => this.api.reactToOffense(session.id, npc.id, Object.freeze({
+              kind, targetPlayerId: session.playerId, maxDurationMs: 3000,
+              damageAllowed: false, changeWantedLevel: false,
+            })));
           }
-          if (this.config.civilianSpeechEnabled) {
-            const line = Object.freeze({ text: 'What the fuck!?', style: 'disbelief',
-              originalVoiceOnly: true, maxDurationMs: 2000 });
-            const spoken = caps.npcSpeech === true && typeof this.api.speakNpcLine === 'function' &&
-              this._optional(() => this.api.speakNpcLine(session.id, npc.id, line)) === true;
-            if (!spoken && caps.npcCaptions === true && typeof this.api.showNpcCaption === 'function') {
-              this._optional(() => this.api.showNpcCaption(session.id, npc.id, line));
-            }
-          }
-        }
-        if (!recording && kind && typeof this.api.reactToOffense === 'function') {
-          this._optional(() => this.api.reactToOffense(session.id, npc.id, Object.freeze({
-            kind, targetPlayerId: session.playerId, maxDurationMs: 3000,
-            damageAllowed: false, changeWantedLevel: false,
-          })));
         }
         if (++reacted >= this.config.maxNpcsPerScan) break;
       }
@@ -414,6 +418,73 @@ export class UrinationController {
       this._reactionError = String(error?.message ?? error);
       session.reactionsDisabled = true;
     }
+  }
+
+  _dialogue(npc) {
+    const s = this._session;
+    if (!this.config.civilianSpeechEnabled || s.chatter.has(npc.id) || s.chatter.size >= this.config.npcMemoryLimit) return;
+    s.chatter.add(npc.id);
+    const line = Object.freeze({ text: 'What the fuck!?', style: 'disbelief', originalVoiceOnly: true, maxDurationMs: 2000 });
+    const spoken = npc.taskAvailable === true && npc.reactionAllowed === true && s.capabilities.npcSpeech === true &&
+      typeof this.api.speakNpcLine === 'function' && this._optional(() => this.api.speakNpcLine(s.id, npc.id, line)) === true;
+    if (!spoken && s.capabilities.npcCaptions === true && typeof this.api.showNpcCaption === 'function') {
+      this._optional(() => this.api.showNpcCaption(s.id, npc.id, line));
+    }
+  }
+
+  _civilian(npc, world, nowMs, event, supported = new Set()) {
+    const s = this._session, caps = s.capabilities;
+    const advanced = caps.npcAgency === true;
+    const choices = {
+      hostile: advanced && caps.npcHostility === true && typeof this.api.startNpcHostility === 'function',
+      flee: advanced && caps.npcFlee === true && typeof this.api.startNpcFlee === 'function',
+      record: event === 'witness' && this.config.civilianRecordingEnabled && caps.npcRecording === true &&
+        typeof this.api.startNpcRecording === 'function',
+      disgust: event === 'contact' ? caps.contactReaction === true && typeof this.api.reactToContact === 'function' :
+        supported.has('offended') && typeof this.api.reactToOffense === 'function',
+    };
+    const plan = s.encounter.resolve(npc, event, nowMs, choices, advanced, true);
+    if (!plan) return;
+    this._dialogue(npc);
+    const spec = Object.freeze({ targetPlayerId: s.playerId, maxDurationMs: 3000, expiresAtMs: nowMs + 3000,
+      respectExistingTasks: true, allowWeapons: false, forceDamage: false, changeWantedLevel: false,
+      maxDistanceMeters: 8, scopedDisposition: true });
+    if (plan.action === 'hostile') this._optional(() => this.api.startNpcHostility(s.id, npc.id, spec));
+    else if (plan.action === 'flee') this._optional(() => this.api.startNpcFlee(s.id, npc.id, spec));
+    else if (plan.action === 'record') {
+      // An exception may mean a partial start: never overwrite that uncertain task.
+      let accepted;
+      try { accepted = this.api.startNpcRecording(s.id, npc.id, spec); }
+      catch (error) { this._reactionError = String(error?.message ?? error); }
+      if (accepted === false && choices.disgust) this._offended(npc, event);
+    } else if (plan.action === 'disgust') this._offended(npc, event);
+  }
+
+  _offended(npc, event) {
+    const s = this._session;
+    if (event === 'contact') this._optional(() => this.api.reactToContact(s.id, npc.id, Object.freeze({
+      kind: 'startled_offended', sourcePlayerId: s.playerId, maxDurationMs: 1500,
+      damageAllowed: false, changeWantedLevel: false,
+    })));
+    else this._optional(() => this.api.reactToOffense(s.id, npc.id, Object.freeze({
+      kind: 'offended', targetPlayerId: s.playerId, maxDurationMs: 3000,
+      damageAllowed: false, changeWantedLevel: false,
+    })));
+  }
+
+  _contactReaction(npc, world, nowMs) {
+    const s = this._session;
+    if (!npc || npc.role !== 'bystander' || npc.perceivedContact !== true ||
+        (npc.canSeePlayer !== true && npc.canIdentifySource !== true)) return;
+    for (const [key, at] of this._contactHistory) if (nowMs - at >= this.config.npcCooldownMs) this._contactHistory.delete(key);
+    const key = JSON.stringify([s.worldId, npc.id]);
+    if (!s.encounter.has(npc.id) && (this._npcHistory.has(key) || this._contactHistory.has(key) ||
+        this._contactHistory.size >= this.config.npcMemoryLimit)) return;
+    if (!s.presentation.contactTargets.has(npc.id) && s.presentation.contactTargets.size >= this.config.contactTargetLimit) return;
+    if (!s.presentation.contactTargets.has(npc.id)) {
+      this._contactHistory.set(key, nowMs); s.presentation.contactTargets.add(npc.id);
+    }
+    this._civilian(npc, world, nowMs, 'contact');
   }
 
   _optional(action) {

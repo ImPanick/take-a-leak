@@ -1,3 +1,7 @@
+# Civilian agency addition (0.5.0)
+
+The portable and Lua domains now implement seeded civilian hostility/alternative choices. This adds no verified native hostility/flee binding; the SDK profile keeps those capabilities disabled until a legitimate scoped mapping is validated. See [NPC reactions](NPC_REACTIONS.md). The 0.4 engine integration and earlier compatibility evidence below remain applicable.
+
 # Current Lua gameplay status (0.4.0)
 
 An original Lua gameplay engine now replaces the earlier readiness-only limitation. Its SDK backend runs the full interaction in mock entry-point tests without a JavaScript bridge. The distributed profile remains disabled pending legitimate safety, clothed-animation and target mappings; no real runtime is tested. See [the gameplay guide](LUA_GAMEPLAY.md) for implemented behavior, supported SDK calls and remaining integration requirements.
