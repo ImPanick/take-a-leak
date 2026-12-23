@@ -30,6 +30,10 @@ The shared seeded policy defaults to a 30% witness roll and 60% direct-victim ro
 
 The mod does not use LB + Y / L1 + Triangle. CLI demos simulate controls automatically and accept no interactive keyboard/controller input.
 
+## Preview downloads
+
+No playable public release is available. The [review-branch CI artifacts](https://github.com/ImPanick/take-a-leak/actions/workflows/offline.yml?query=branch%3Areview%2Fvicehook-0.16-sdk-readiness) are experimental script packages, require GitHub sign-in with repository read access, and expire after seven days. Build from this branch's source with the commands below for a fresh package. The shipped profile stays disabled; none of these downloads establishes game compatibility.
+
 ## Offline install, loading and uninstall
 
 Use Python 3.10+, Node 22+ for the full suite, and a stock 64-bit-integer Lua 5.4 interpreter. On Windows substitute `python` or `py -3` for `python3`. Run from the repository root. Choose fresh output/sandbox paths on repeat runs.
