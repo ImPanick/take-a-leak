@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline build/test and synthetic staging for the disabled ViceHook 0.16 readiness script."""
+"""Offline gameplay build/tests and synthetic staging for the experimental Lua adapter."""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -19,17 +19,23 @@ from tools import installer as safe
 
 MOD = ROOT / 'adapters/vicehook016/mod'
 PREFIX = 'scripts/take-a-leak/'
-OWNER = 'take-a-leak.vicehook016.readiness'
+OWNER = 'take-a-leak.vicehook016'
 RECEIPT = '.take-a-leak-sdk-receipt.json'
 MARKER = '.take-a-leak-vicehook-test.json'
 SOURCES = {
     'main.lua': 'adapters/vicehook016/mod/main.lua',
     'manifest.ini': 'adapters/vicehook016/mod/manifest.ini',
     'tal/vicehook016.lua': 'adapters/vicehook016/mod/tal/vicehook016.lua',
+    'tal/gameplay.lua': 'adapters/vicehook016/mod/tal/gameplay.lua',
+    'tal/input.lua': 'adapters/vicehook016/mod/tal/input.lua',
+    'tal/sdk016.lua': 'adapters/vicehook016/mod/tal/sdk016.lua',
+    'tal/native.lua': 'adapters/vicehook016/mod/tal/native.lua',
+    'profile.lua': 'adapters/vicehook016/mod/profile.lua',
     'sdk.lock.json': 'adapters/vicehook016/sdk.lock.json',
     'README.md': 'adapters/vicehook016/README.md',
     'LICENSE': 'LICENSE',
 }
+LEGACY_SOURCES = {'main.lua','manifest.ini','tal/vicehook016.lua','sdk.lock.json','README.md','LICENSE'}
 
 
 def digest(data):
@@ -62,6 +68,8 @@ def build_package(output):
     lock = json.loads(payload['sdk.lock.json'])
     if lock.get('checkedVersion') != '0.16.0' or lock.get('luaApiLevel') != 2 or lock.get('playable') is not False:
         raise safe.InstallError('SDK pin or fail-closed package declaration changed')
+    if lock.get('defaultProfileEnabled') is not False or not re.search(rb'\benabled\s*=\s*false\b', payload['profile.lua']):
+        raise safe.InstallError('Distributed profile must be disabled pending target integration')
     manifest = payload['manifest.ini'].decode()
     for line in ['id = take-a-leak', 'min_vicehook = 0.16.0', 'min_api = 2']:
         if line not in manifest:
@@ -71,7 +79,7 @@ def build_package(output):
         raise safe.InstallError('Output already exists; choose a fresh artifact path')
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.comment = b'Experimental SDK readiness only. Gameplay disabled. Not runtime validated.'
+        archive.comment = b'Experimental Lua gameplay. Target profile disabled by default. Not runtime validated.'
         for name, data in sorted(payload.items()):
             archive.writestr(PREFIX + name, data)
     read_package(output)
@@ -124,7 +132,10 @@ def stage(archive, root, *, mock=False, action='install', dry_run=False):
             raise safe.InstallError('Existing scripts/take-a-leak is never overwritten by install')
     else:
         receipt = safe._json(receipt_path)
-        if receipt.get('owner') != OWNER or receipt.get('schemaVersion') != 1 or set(receipt.get('files', {})) != set(SOURCES):
+        owned_names = set(receipt.get('files', {}))
+        if (receipt.get('owner') not in {OWNER, 'take-a-leak.vicehook016.readiness'} or
+                receipt.get('schemaVersion') not in {1, 2} or
+                owned_names not in [set(SOURCES), LEGACY_SOURCES]):
             raise safe.InstallError('Owned installation receipt mismatch')
         for name, expected in receipt['files'].items():
             data = safe._read(safe._inside(target, name))
@@ -132,14 +143,21 @@ def stage(archive, root, *, mock=False, action='install', dry_run=False):
                 raise safe.InstallError('Edited owned file refused: ' + name)
             original[name] = data
         original[RECEIPT] = safe._read(receipt_path)
+        if action == 'update':
+            for name in set(payload) - owned_names:
+                if safe._inside(target, name).exists():
+                    raise safe.InstallError('New package path belongs to an unrelated file: ' + name)
+    planned_names = (set(original) - {RECEIPT}) if action == 'uninstall' else set(payload)
     report = {'action': action, 'mockOnly': True, 'playable': False,
-              'paths': [str(safe._inside(target, name)) for name in sorted(payload)] + [str(receipt_path)],
+              'paths': [str(safe._inside(target, name)) for name in sorted(planned_names)] + [str(receipt_path)],
               'userData': 'preserved', 'dryRun': dry_run}
     if dry_run:
         return report
-    receipt = {'owner': OWNER, 'schemaVersion': 1,
+    receipt = {'owner': OWNER, 'schemaVersion': 2,
                'files': {name: digest(data) for name, data in payload.items()}}
     writes = {**payload, RECEIPT: safe._json_bytes(receipt)}
+    if action == 'uninstall':
+        writes = original
     changed = []
     if action == 'install':
         target.mkdir(exist_ok=False)
@@ -152,7 +170,14 @@ def stage(archive, root, *, mock=False, action='install', dry_run=False):
                     changed.append(name)
                     handle.write(data)
             elif action == 'update':
-                safe._replace_owned(path, data)
+                if name in original:
+                    safe._replace_owned(path, data)
+                else:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    with path.open('xb') as handle:
+                        changed.append(name)
+                        handle.write(data)
+                    continue
                 changed.append(name)
             else:
                 path.unlink()
@@ -166,7 +191,10 @@ def stage(archive, root, *, mock=False, action='install', dry_run=False):
                 with path.open('xb') as handle:
                     handle.write(original[name])
             else:
-                safe._replace_owned(path, original[name])
+                if name in original:
+                    safe._replace_owned(path, original[name])
+                else:
+                    path.unlink()
         if action == 'install':
             safe._remove_empty_owned_dirs(target, list(writes))
         raise
@@ -177,7 +205,7 @@ def stage(archive, root, *, mock=False, action='install', dry_run=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['test', 'build', 'all', 'install', 'fixture'])
+    parser.add_argument('command', choices=['test', 'build', 'all', 'install', 'fixture', 'demo'])
     parser.add_argument('--lua')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--archive', type=Path)
@@ -203,6 +231,10 @@ def main(argv=None):
             print(json.dumps(stage(args.archive, args.root, mock=args.mock, action=args.action, dry_run=args.dry_run), indent=2))
             return 0
         lua, version = lua_path(args.lua)
+        if args.command == 'demo':
+            subprocess.run([lua, str(ROOT / 'adapters/vicehook016/test/entrypoint_test.lua'),
+                            str(args.mod_root), '--demo'], cwd=ROOT, check=True)
+            return 0
         if args.command == 'all':
             environment = dict(os.environ, TAKE_A_LEAK_LUA=lua, PYTHONDONTWRITEBYTECODE='1')
             subprocess.run([sys.executable, 'tools/validate.py'], cwd=ROOT, env=environment, check=True)
@@ -210,10 +242,15 @@ def main(argv=None):
         print(log, end='')
         report = {'sdk': '0.16.0', 'sdkCommit': 'b0992801087c635fb814ad86db1603e0095e791e',
                   'luaApi': 2, 'interpreter': version, 'sourceEntrypoint': tests,
-                  'runtimeValidated': False, 'playable': False}
+                  'runtimeValidated': False, 'playable': False, 'gameplayImplemented': True,
+                  'defaultProfileEnabled': False}
+        if args.command == 'all':
+            subprocess.run([sys.executable, str(ROOT / 'tools/vicehook_sdk.py'), 'demo', '--lua', lua,
+                            '--mod-root', str(args.mod_root)], cwd=ROOT, check=True)
+            report['luaMockDemo'] = 'passed'
         if args.command in {'build','all'}:
             if args.output is None:
-                raise safe.InstallError('--output must name a fresh SDK prototype ZIP')
+                raise safe.InstallError('--output must name a fresh Lua gameplay prototype ZIP')
             archive = build_package(args.output)
             with tempfile.TemporaryDirectory(prefix='take-a-leak-sdk-package-') as folder:
                 with zipfile.ZipFile(archive) as package:

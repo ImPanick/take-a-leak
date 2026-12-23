@@ -1,3 +1,15 @@
+# Current Lua gameplay validation (0.4.0)
+
+The full offline pipeline passes **233 JavaScript/Python checks** (182 gameplay/input/presentation and 51 installation checks), plus **135 Lua entry-point cases**. The same 135 Lua cases are repeated from the extracted script package. This is **368 distinct test cases**; packaged repetitions are reported separately. No cases are skipped. The uniform-duration case tests every one of the 2,501 millisecond buckets, and a separate stress case runs 2,000 mixed frames.
+
+The actual `main.lua` entry point runs in an original restricted fake SDK using stock Lua 5.4.7. Both the full automatic demo and synthetic installation/staged-entrypoint/uninstall workflow exercise that entry point. The demo reaches start/loop/end, three finite file-audio phases, deduplicated recording/caption fallback, one wanted increase, and zero remaining resources. No real SDK DLL, game, runner, native assets, Windows renderer or controller hardware is exercised.
+
+Cases include protected/unknown states, exact SDK/API/language checks before profile loading, key consumption failures, controller ordering and reconnects, all duration buckets, asset loading and handoff races, actor reuse, interrupted clips at phase deadlines, stale NPCs, wanted monotonicity, optional-call failures, contact visibility/normal/distance/identity/ownership checks, finite budgets, partial cleanup failures and retry, and unload/export ownership. Python staging checks additionally cover migration from the old owned readiness layout, new-path collisions, rollback, edits, traversal, links and user-data preservation.
+
+Reproduce with `python3 tools/vicehook_sdk.py all --lua /path/to/lua --output /path/to/fresh-gameplay.zip`. The build also checks that the shipped profile stays disabled. Generated logs and machine-specific reports remain ignored. CI runs the same pipeline, creates a clearly experimental script artifact, and never installs or executes a game. A passing job establishes offline behavior only. See [the gameplay guide](../docs/LUA_GAMEPLAY.md) for exact SDK evidence and remaining target integration work.
+
+Earlier evidence below is historical; the missing JavaScript bridge no longer blocks the new, original Lua implementation.
+
 # Validation evidence
 
 ## SDK-readiness addition (2026-12-23)

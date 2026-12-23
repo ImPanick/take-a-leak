@@ -1,3 +1,9 @@
+# Current Lua gameplay status (0.4.0)
+
+An original Lua gameplay engine now replaces the earlier readiness-only limitation. Its SDK backend runs the full interaction in mock entry-point tests without a JavaScript bridge. The distributed profile remains disabled pending legitimate safety, clothed-animation and target mappings; no real runtime is tested. See [the gameplay guide](LUA_GAMEPLAY.md) for implemented behavior, supported SDK calls and remaining integration requirements.
+
+The 0.3 SDK-readiness report below is historical and superseded where it discusses the missing Lua implementation. The older platform research remains historical evidence, not a current release claim.
+
 # Compatibility and public API evidence
 
 Current addition: an experimental [ViceHook 0.16.0 SDK readiness entry point](../adapters/vicehook016/README.md) is checked against pinned public documentation and offline fakes. It is not a native gameplay adapter or in-game validation, and the production installer allowlist remains empty. It does not execute the JavaScript core in the Lua host. Earlier research below remains historical evidence, not a current native-support claim.

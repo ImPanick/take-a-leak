@@ -1,3 +1,7 @@
+# Implementation guide status
+
+For the current original Lua implementation, actual mock controls, SDK profile and install/loading steps, use [the Lua gameplay guide](LUA_GAMEPLAY.md). The earlier JavaScript portable-core guide below remains a behavioral reference; its proposed runtime mappings do not establish GTA VI compatibility.
+
 # Portable gameplay design and offline usage
 
 > This describes the neutral gameplay core and intended behavior. The ViceHook SDK entry point is readiness-only and does not execute this JavaScript core. Its in-game controls/effects remain disabled. Run commands from the repository root. See [current quick start](../README.md) and [SDK status](../adapters/vicehook016/README.md).

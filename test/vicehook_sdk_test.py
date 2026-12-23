@@ -147,6 +147,64 @@ class ViceHookSyntheticInstallTests(unittest.TestCase):
         self.assertEqual((folder/'store.json').read_text(),'{"preserve":true}')
         self.assertFalse((folder/'main.lua').exists())
 
+    def legacy_install(self):
+        payload = sdk.read_package(self.archive)
+        self.target.mkdir()
+        hashes = {}
+        for name in sdk.LEGACY_SOURCES:
+            path = self.target/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(payload[name])
+            hashes[name] = sdk.digest(payload[name])
+        (self.target/sdk.RECEIPT).write_text(json.dumps({
+            'owner':'take-a-leak.vicehook016.readiness','schemaVersion':1,'files':hashes}))
+
+    def test_legacy_owned_package_upgrades_without_losing_user_data(self):
+        self.legacy_install()
+        (self.target/'store.json').write_text('user data')
+        sdk.stage(self.archive,self.root,mock=True,action='update')
+        self.assertTrue((self.target/'tal/gameplay.lua').is_file())
+        self.assertEqual((self.target/'store.json').read_text(),'user data')
+        self.assertEqual(json.loads((self.target/sdk.RECEIPT).read_text())['schemaVersion'],2)
+
+    def test_legacy_upgrade_cannot_overwrite_a_new_foreign_profile_path(self):
+        self.legacy_install()
+        (self.target/'profile.lua').write_text('-- unrelated user work')
+        before=self.snapshot()
+        with self.assertRaisesRegex(safe.InstallError,'unrelated file'):
+            sdk.stage(self.archive,self.root,mock=True,action='update')
+        self.assertEqual(self.snapshot(),before)
+
+    def test_legacy_upgrade_failure_rolls_back_added_modules(self):
+        self.legacy_install(); before=self.snapshot()
+        real=safe._replace_owned; failed=False
+        def fail_once(path,data):
+            nonlocal failed
+            if path.name=='sdk.lock.json' and not failed:
+                failed=True
+                raise OSError('injected migration failure')
+            return real(path,data)
+        with patch.object(safe,'_replace_owned',side_effect=fail_once):
+            with self.assertRaises(OSError): sdk.stage(self.archive,self.root,mock=True,action='update')
+        self.assertEqual(self.snapshot(),before)
+
+    def test_legacy_uninstall_preserves_unowned_new_paths(self):
+        self.legacy_install()
+        (self.target/'profile.lua').write_text('-- user profile')
+        sdk.stage(self.archive,self.root,mock=True,action='uninstall')
+        self.assertEqual((self.target/'profile.lua').read_text(),'-- user profile')
+        self.assertFalse((self.target/'main.lua').exists())
+
+    def test_build_refuses_an_enabled_distribution_profile(self):
+        real=safe._read
+        def read(path):
+            data=real(path)
+            return data.replace(b'enabled = false',b'enabled = true') if path.name=='profile.lua' else data
+        with patch.object(safe,'_read',side_effect=read):
+            with self.assertRaisesRegex(safe.InstallError,'profile must be disabled'):
+                sdk.build_package(self.base/'unsafe-default.zip')
+        self.assertFalse((self.base/'unsafe-default.zip').exists())
+
 
 if __name__ == '__main__':
     unittest.main()

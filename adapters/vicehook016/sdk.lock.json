@@ -14,11 +14,23 @@
     "template/src/plugin.cpp": "98455a365b594f9637f17bad84bdf57bc3078f8b",
     "template-lua/README.md": "f39f18b5daddf653294447a5152f211a6fbed6d4",
     "template-lua/mod/main.lua": "85f329adb2a2fe2ba716a3a97eeb3877acd4eef8",
-    "template-lua/mod/manifest.ini": "245b180aa6a658583671669160cf59a9105ce7de"
+    "template-lua/mod/manifest.ini": "245b180aa6a658583671669160cf59a9105ce7de",
+    "docs/cookbook.md": "05f8a5308f998c6f208a449d3110cf27e6224307",
+    "sdk/inc/natives.h": "81a2c5a378b4ed19276f43796f5236174837b9f2"
   },
   "entryPoint": "scripts/take-a-leak/main.lua",
   "playable": false,
+  "gameplayImplemented": true,
+  "defaultProfileEnabled": false,
   "runtimeValidated": false,
   "sdkBinariesBundled": false,
-  "nativeIdsBundled": false
+  "nativeIdsBundled": false,
+  "newerDocumentationAssessment": {
+    "version": "0.31.0",
+    "commit": "d6e64257c222e4eeddc9bcbf4688bb62fdeec48a",
+    "supportedByAdapter": false,
+    "files": {
+      "docs/lua-api.md": "724f2fd173251acf8e2724b6d6c2725d3e39cd18"
+    }
+  }
 }

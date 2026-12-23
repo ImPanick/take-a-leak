@@ -1,32 +1,27 @@
-# Take a Leak
+## What is it?
 
-An MIT single-player gameplay prototype with a portable state machine and an experimental **ViceHook 0.16.0 / Lua API 2 readiness script**.
+Take a Leak is an experimental, open-source single-player comedy mod prototype, licensed under MIT.
 
-**Not playable or validated in a game.** The SDK script reports missing capabilities; it does not execute the JavaScript core, animate a ped, emit particles, or play sound. No game, runner, SDK binary, native IDs or media is bundled.
+## What does it do?
 
-## Controls
+The Lua gameplay prototype runs a clothed start/loop/end animation sequence, a stylized stream lasting 5.5–8 seconds, cancellation, cooldown, and optional witness reactions. The supplied offline demo exercises the full interaction in a mock host.
 
-There are **no active gameplay hotkeys** in the SDK package. P/Escape and LB + right-stick-click / L1 + R3 remain proposed, simulated bindings. The 0.16 SDK cannot documentably consume that controller chord safely. CLI demos run automatically without keyboard/controller interaction.
+## How to use it in the game?
 
-## Test, package and load offline
+A verified target profile is still required. P toggles the interaction and Escape cancels in the mock tests; both are configurable. The proposed LB + R3 / L1 + R3 binding is disabled because the checked SDK cannot safely consume it. See the [gameplay guide](docs/LUA_GAMEPLAY.md) for integration and supported options.
 
-Requires Node.js 22+, Python 3.10+, and stock Lua 5.4.x for SDK checks. Use `python` or `py -3` on Windows. From the repository root:
+## How to install it?
 
-```sh
-python3 tools/vicehook_sdk.py all --lua /path/to/lua --output .build/readiness.zip
-python3 tools/vicehook_sdk.py fixture --root .build/sdk-sandbox --mock
-python3 tools/vicehook_sdk.py install --archive .build/readiness.zip --root .build/sdk-sandbox --mock
-python3 tools/vicehook_sdk.py test --lua /path/to/lua --mod-root .build/sdk-sandbox/mods/scripts/take-a-leak
-```
-
-These run the full offline tests, create a scripts-only ZIP, stage a synthetic installation, and load the exact `main.lua` in a fake SDK. Use fresh output/sandbox paths on another run. Real game installation is unsupported and refused. Do not copy a mock marker into a real installation.
-
-To remove the staged owned files while preserving user data:
+For the offline demo, use Python 3.10+ and stock Lua 5.4:
 
 ```sh
-python3 tools/vicehook_sdk.py install --archive .build/readiness.zip --root .build/sdk-sandbox --mock --action uninstall
+python3 tools/vicehook_sdk.py demo --lua /path/to/lua
 ```
 
-The SDK documents automatic loading from `scripts/take-a-leak/main.lua` under ViceMenu/ViceLua. This is untested in an actual host; another menu's version does not prove compatibility. No playable release is provided.
+For all tests and a script package, also install Node.js 22+:
 
-[SDK compatibility and build details](adapters/vicehook016/README.md) · [Portable core and proposed behavior](docs/USER_GUIDE.md) · [Presentation contract](docs/PRESENTATION.md) · [MIT license](LICENSE)
+```sh
+python3 tools/vicehook_sdk.py all --lua /path/to/lua --output .build/gameplay.zip
+```
+
+Game deployment is not supported yet. [Synthetic install, loading and uninstall steps](docs/LUA_GAMEPLAY.md#offline-install-loading-and-uninstall) · [Compatibility](docs/COMPATIBILITY.md) · [License](LICENSE)

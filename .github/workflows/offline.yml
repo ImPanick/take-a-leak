@@ -1,4 +1,4 @@
-name: Offline core and SDK readiness
+name: Offline gameplay and SDK contracts
 
 on:
   push:
@@ -28,7 +28,7 @@ jobs:
         run: >-
           python3 tools/vicehook_sdk.py all
           --lua "$RUNNER_TEMP/tal-lua/lua-5.4.7/src/lua"
-          --output "$RUNNER_TEMP/take-a-leak-sdk-readiness.zip"
+          --output "$RUNNER_TEMP/take-a-leak-lua-gameplay.zip"
       - name: Report exact scope
         run: |
           python3 - <<'PY'
@@ -38,13 +38,13 @@ jobs:
           sdk=json.loads(Path('validation/vicehook-results.json').read_text())
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
               out.write(f"Offline core/installer tests: {base['tests']['total']}\n\n")
-              out.write(f"SDK source entrypoint: {sdk['sourceEntrypoint']}\n\n")
-              out.write(f"SDK packaged entrypoint: {sdk['packagedEntrypoint']}\n\n")
-              out.write('ViceHook 0.16.0 / Lua API 2. Gameplay disabled; no runtime validation.\n')
+              out.write(f"Lua source entrypoint: {sdk['sourceEntrypoint']}\n\n")
+              out.write(f"Lua packaged entrypoint: {sdk['packagedEntrypoint']}\n\n")
+              out.write('ViceHook 0.16.0 / Lua API 2. Original Lua gameplay; target profile disabled; no runtime validation.\n')
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: sdk-readiness-not-playable
-          path: ${{ runner.temp }}/take-a-leak-sdk-readiness.zip
+          name: experimental-lua-gameplay-not-runtime-validated
+          path: ${{ runner.temp }}/take-a-leak-lua-gameplay.zip
           retention-days: 7
           if-no-files-found: error
