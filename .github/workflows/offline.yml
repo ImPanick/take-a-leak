@@ -12,8 +12,6 @@ jobs:
   offline:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      TAL_LUA_TOOLCHAIN: ${{ runner.temp }}/tal-lua
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -25,11 +23,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Prepare stock Lua test interpreter from checksum-pinned official source
-        run: python3 tools/bootstrap_lua.py --directory "$TAL_LUA_TOOLCHAIN"
+        run: python3 tools/bootstrap_lua.py --directory "$RUNNER_TEMP/tal-lua"
       - name: Full offline pipeline and packaged entry point
         run: >-
           python3 tools/vicehook_sdk.py all
-          --lua "$TAL_LUA_TOOLCHAIN/lua-5.4.7/src/lua"
+          --lua "$RUNNER_TEMP/tal-lua/lua-5.4.7/src/lua"
           --output "$RUNNER_TEMP/take-a-leak-sdk-readiness.zip"
       - name: Report exact scope
         run: |
