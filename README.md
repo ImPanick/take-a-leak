@@ -1,6 +1,6 @@
 ![Take a Leak — Small break. Big reactions. A neon restroom sign in a coastal sunset alley.](assets/banner.svg)
 
-`In development` · `Single-player` · `ViceHook 0.16 planned`
+![In development](assets/status-experimental.svg) ![Single-player intended](assets/status-single-player.svg) ![Runner unverified](assets/status-compatibility.svg) ![ViceHook 0.16 planned](assets/status-hook.svg)
 
 ## What is it?
 
