@@ -71,3 +71,8 @@ Witness identity is deduplicated per act and across acts using world/entity IDs.
 ## Before enabling a real adapter
 
 Record the public runtime documentation, supported game/runtime versions, entrypoint and mods path, license/access requirements, actual native animation dictionary and clip, emitter mapping, task ownership strategy, and each supported optional capability. Visually verify no nudity and no outfit changes. Exercise cancellation, death, vehicle entry, animation interruption, scene changes, NPC visibility, existing wanted levels, and unload in the legitimate offline runtime. Run the portable tests against the adapter's own harness. Only then add a reviewed production installer manifest. The current prototype has not completed these runtime checks.
+
+
+## Approved execution authority
+
+No production authorizer is approved. `src/execution-authority.mjs` admits only explicitly registered authored in-memory mocks; an arbitrary API object, self-reported proof or user confirmation stays inert. The runtime adapter seam cannot approve a production runtime through configuration. Before adding one, implement/review a genuinely documented host query for authorized offline story-mode and safe scoped cleanup. Authorization is checked before input/host callbacks and again at effect dispatch, with world-generation matching. See [permanent release policy](RELEASE_POLICY.md).

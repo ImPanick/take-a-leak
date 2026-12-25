@@ -1,0 +1,33 @@
+name: Offline portable checks and release policy
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Offline entry points and policy regression checks
+        run: python3 tools/validate.py
+      - name: Build original-source package with notices
+        run: python3 tools/package.py --output "$RUNNER_TEMP/take-a-leak-source.zip"
+      - name: Verify exact artifact inventory, hashes and notices
+        run: python3 tools/release_policy.py "$RUNNER_TEMP/take-a-leak-source.zip" --profile source
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: original-source-policy-verified
+          path: ${{ runner.temp }}/take-a-leak-source.zip
+          retention-days: 7
+          if-no-files-found: error

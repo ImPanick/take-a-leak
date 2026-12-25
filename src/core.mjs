@@ -1,6 +1,7 @@
 // Original portable logic. No engine imports, native hashes, game files or assets.
 // See game-api.d.ts and docs/ADAPTER_CONTRACT.md before writing a real adapter.
 import { SessionPresentation } from './session-presentation.mjs';
+import { executionStatus, guardGameApi } from './execution-authority.mjs';
 
 export const DEFAULT_CONFIG = Object.freeze({
   warmupMs: 150,
@@ -111,7 +112,8 @@ export class UrinationController {
     for (const method of REQUIRED_API) {
       if (typeof api?.[method] !== 'function') throw new TypeError(`GameApi.${method} is required`);
     }
-    this.api = api;
+    this._hostApi = api;
+    this.api = guardGameApi(api, () => this._session?.worldId);
     this.config = validateConfig(overrides);
     if (typeof random !== 'function') throw new TypeError('random must be a function');
     this._random = random;
@@ -193,6 +195,18 @@ export class UrinationController {
       return this.status();
     }
     try {
+      const authorization = executionStatus(this._hostApi);
+      if (!authorization.allowed) {
+        if (this._session) this._finish(authorization.reason, nowMs);
+        else this._reason = authorization.reason;
+        this._inputArmed = false;
+        this._previousActivate = false;
+        return this.status();
+      }
+      if (this._session && authorization.worldId !== this._session.worldId) {
+        this._finish('player_or_world_changed', nowMs);
+        return this.status();
+      }
       const input = this.api.readInput();
       if (typeof input?.activate !== 'boolean' || typeof input?.cancel !== 'boolean') {
         throw new TypeError('readInput must return explicit activate/cancel booleans');

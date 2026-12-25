@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 validation/*.log
 validation/results.json
+.build/
+dist/
+notes/private/

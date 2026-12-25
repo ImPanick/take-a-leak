@@ -29,4 +29,4 @@ The complete former technical README, including configuration examples, controls
 
 The [Lua SDK preview guide](https://github.com/ImPanick/take-a-leak/blob/review/vicehook-0.16-sdk-readiness/docs/LUA_GAMEPLAY.md) belongs to the separate `review/vicehook-0.16-sdk-readiness` branch. Its Lua implementation and seeded civilian choices have not been merged into `main`. Follow that branch's guide and source if you want to exercise its fake-host entry point. Its game profile remains disabled and its native game compatibility is unverified.
 
-There is no CI workflow on this version of `main`. The review branch has offline CI; its expiring artifacts require GitHub sign-in and repository read access. Neither branch supplies a playable game package, SDK/runner binaries, game assets or third-party voices.
+Both branches have offline CI and allowlist-verified source archives with `LICENSE` and `NOTICE.md`. The review branch also builds the separate Lua experiment. Expiring CI artifacts require GitHub sign-in and repository read access. Neither branch supplies a playable game package, SDK/runner binaries, game assets or third-party voices.
