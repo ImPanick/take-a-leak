@@ -1,3 +1,4 @@
+import { registerAuthoredMock } from '../src/execution-authority.mjs';
 // Diagnostic fake only: renders nothing, loads no game, touches no external process.
 export function safeWorld() {
   return {
@@ -37,6 +38,9 @@ export class MockGameApi {
   constructor() {
     this.input = { activate: false, cancel: false };
     this.world = safeWorld();
+    this.authorization = { authorized: true, storyMode: true, capability: true, transitioning: false, cleanup: true };
+    registerAuthoredMock(this, () => ({ ...this.authorization, mock: true,
+      mode: this.world?.mode, worldId: this.world?.worldId }));
     this.capabilities = {
       nativeAnimation: true, stagedAnimation: true, localParticles: true, nonExplicitPresentation: true,
       npcReactions: ['offended', 'confront', 'police_warning'],

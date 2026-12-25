@@ -29,6 +29,12 @@ jobs:
           python3 tools/vicehook_sdk.py all
           --lua "$RUNNER_TEMP/tal-lua/lua-5.4.7/src/lua"
           --output "$RUNNER_TEMP/take-a-leak-lua-gameplay.zip"
+      - name: Build original source with notices
+        run: python3 tools/package.py --output "$RUNNER_TEMP/take-a-leak-source.zip"
+      - name: Verify both exact package inventories and notices
+        run: |
+          python3 tools/release_policy.py "$RUNNER_TEMP/take-a-leak-source.zip" --profile source
+          python3 tools/release_policy.py "$RUNNER_TEMP/take-a-leak-lua-gameplay.zip" --profile lua
       - name: Report exact scope
         run: |
           python3 - <<'PY'
@@ -46,5 +52,11 @@ jobs:
         with:
           name: experimental-lua-gameplay-not-runtime-validated
           path: ${{ runner.temp }}/take-a-leak-lua-gameplay.zip
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: original-source-policy-verified
+          path: ${{ runner.temp }}/take-a-leak-source.zip
           retention-days: 7
           if-no-files-found: error

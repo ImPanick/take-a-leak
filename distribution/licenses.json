@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "project": "take-a-leak",
+  "originalCopyright": "ImPanick",
+  "originalLicense": "MIT",
+  "approvedLicenses": [
+    "MIT",
+    "Notice"
+  ],
+  "requiredNoticeTokens": [
+    "ImPanick",
+    "ViceHook",
+    "0.16.0",
+    "Lua API 2",
+    "NativeDB",
+    "CC BY 4.0",
+    "not affiliated"
+  ],
+  "externalPrerequisites": [
+    {
+      "name": "ViceHook",
+      "version": "0.16.0",
+      "commit": "b0992801087c635fb814ad86db1603e0095e791e",
+      "api": "Lua API 2",
+      "license": "MIT",
+      "copyright": "2026 Ethan Aldrich",
+      "bundled": false,
+      "licenseUrl": "https://github.com/0x000NULL/vicehook/blob/v0.16.0/LICENSE",
+      "noticeUrl": "https://github.com/0x000NULL/vicehook/blob/v0.16.0/NOTICE.md"
+    },
+    {
+      "name": "ViceHook documentation comparison",
+      "version": "0.31.0",
+      "commit": "d6e64257c222e4eeddc9bcbf4688bb62fdeec48a",
+      "license": "MIT",
+      "bundled": false,
+      "runtimeSupported": false,
+      "noticeUrl": "https://github.com/0x000NULL/vicehook/blob/v0.31.0/NOTICE.md"
+    },
+    {
+      "name": "GTA VI NativeDB",
+      "attribution": "NativeDB contributors; formerly modpapi/scripthook-vi commit 505c54a",
+      "license": "CC-BY-4.0",
+      "bundled": false,
+      "derivedRecordsDistributed": false,
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "sourceNotice": "https://github.com/0x000NULL/vicehook/blob/v0.16.0/NOTICE.md"
+    }
+  ],
+  "compiledOutputsApproved": false,
+  "standaloneRuntimeDistributionApproved": false
+}

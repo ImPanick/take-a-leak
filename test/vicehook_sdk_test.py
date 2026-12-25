@@ -36,7 +36,7 @@ class ViceHookSyntheticInstallTests(unittest.TestCase):
 
     def test_archive_has_the_documented_entrypoint_and_no_binaries(self):
         payload = sdk.read_package(self.archive)
-        self.assertEqual(set(payload), set(sdk.SOURCES))
+        self.assertEqual(set(payload), sdk.PACKAGE_FILES)
         self.assertIn('min_api = 2', payload['manifest.ini'].decode())
         self.assertIn('min_vicehook = 0.16.0', payload['manifest.ini'].decode())
         self.assertFalse(json.loads(payload['sdk.lock.json'])['playable'])
@@ -221,7 +221,9 @@ class ViceHookSyntheticInstallTests(unittest.TestCase):
     def test_previous_layout_cannot_replace_a_foreign_reaction_module(self):
         self.install()
         receipt_path=self.target/sdk.RECEIPT
-        receipt=json.loads(receipt_path.read_text());receipt['files'].pop('tal/reactions.lua')
+        receipt=json.loads(receipt_path.read_text());receipt['files']={name:value for name,value in receipt['files'].items() if name in sdk.PRE_HOSTILITY_SOURCES}
+        for name in set(sdk.PACKAGE_FILES)-sdk.PRE_HOSTILITY_SOURCES-{'tal/reactions.lua'}:
+            (self.target/name).unlink()
         receipt_path.write_text(json.dumps(receipt))
         (self.target/'tal/reactions.lua').write_text('-- belongs to another owner')
         before=self.snapshot()

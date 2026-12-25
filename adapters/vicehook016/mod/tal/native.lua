@@ -1,5 +1,6 @@
 -- Optional symbolic-native mapper. Supply legitimate documented mappings yourself.
 -- No numeric IDs, raw-memory access, guessed buffers or native catalogue is bundled.
+local Authorization=require("tal.authorization")
 local M={}
 function M.bind(vh, spec)
   assert(type(spec)=="table" and type(spec.name)=="string" and
@@ -26,6 +27,9 @@ function M.bind(vh, spec)
       if arg.ref then value=context[arg.ref]; assert(value~=nil,"missing native argument: "..arg.ref) end
       values[i]=value
     end
+    local proof=Authorization.read(vh)
+    assert(proof.allowed==true and type(proof.worldId)=="string" and #proof.worldId>0 and
+      context.worldId==proof.worldId,"host_execution_authorization_unavailable_or_stale_scope")
     return vh.native(name,table.unpack(values,1,#args))
   end
 end

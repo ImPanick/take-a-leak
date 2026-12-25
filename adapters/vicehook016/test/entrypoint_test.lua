@@ -27,7 +27,7 @@ local function boot(options)
   options=options or {}
   local f={clock=0,world=world(),keys={},pad=nil,frames={},unloads={},calls={},blocks={},resources={},
     nextId=0,animation=nil,loaded=true,npcs={},wanted=options.wanted or 0,validActor=true,validNpc=true,
-    drawCount=0,fail={},nativeCalls=0,profileLoads=0,agency={},tasks={},dispositions={},dispositionOwners={}}
+    drawCount=0,inputPolls=0,fail={},nativeCalls=0,profileLoads=0,authorization={authorized=true,storyMode=true,capability=true,transitioning=false,cleanup=true},agency={},tasks={},dispositions={},dispositionOwners={}}
   local function call(kind,...)
     f.calls[#f.calls+1]={kind=kind,args={...},at=f.clock}
     if f.fail[kind] then error('injected '..kind..' failure') end
@@ -46,8 +46,8 @@ local function boot(options)
   vh.on_frame=function(fn) if options.frameError then error('frame registration') end; f.frames[#f.frames+1]=fn end
   vh.on_unload=function(fn) if options.unloadError then error('unload registration') end; f.unloads[#f.unloads+1]=fn end
   vh.ticks=function() return f.clock end
-  vh.key_down=function(key) if options.keyError then error('key error') end; return f.keys[key]==true end
-  vh.pad=function() return f.pad end
+  vh.key_down=function(key) f.inputPolls=f.inputPolls+1; if options.keyError then error('key error') end; return f.keys[key]==true end
+  vh.pad=function() f.inputPolls=f.inputPolls+1; return f.pad end
   vh.block_input=function(key) f.blocks[#f.blocks+1]=key; call('block',key) end
   vh.anim={
     exists=function(dict) call('exists',dict); return not options.noDictionary end,
@@ -160,7 +160,14 @@ local function boot(options)
     assert(name=='profile' or name:match('^tal%.[%w_]+$'),'module outside mod sandbox')
     if modules[name]==nil then
       if name=='profile' then f.profileLoads=f.profileLoads+1 end
-      if name=='profile' and not options.defaultProfile then modules[name]=profile
+      if name=='tal.authorization' and not options.productionAuthorization then
+        modules[name]={read=function(host)
+          local a=f.authorization
+          return {allowed=host==vh and a.authorized==true and a.storyMode==true and a.capability==true and
+            a.transitioning==false and f.world.mode=='offline_single_player',
+            worldId=f.world.worldId,cleanup=host==vh and a.cleanup==true}
+        end}
+      elseif name=='profile' and not options.defaultProfile then modules[name]=profile
       else modules[name]=assert(loadfile(root..'/'..name:gsub('%.','/')..'.lua','t',env))(name) end
     end
     return modules[name]
@@ -501,7 +508,7 @@ end)
 test('symbolic binder validates known names and literal/reference arguments',function()
   local m,f=boot(); local N=f.require('tal.native')
   local fn=N.bind(f.host,{name='TEST::KNOWN',source='https://example.invalid/documentation',args={{ref='ped'},{value=false}}})
-  eq(fn({ped=101}),true); eq(f.nativeCalls,1); eq(f.first('native').args[2],101); eq(f.first('native').args[3],false)
+  eq(fn({ped=101,worldId=f.world.worldId}),true); eq(f.nativeCalls,1); eq(f.first('native').args[2],101); eq(f.first('native').args[3],false)
   assert(not pcall(fn,{}))
   for _,name in ipairs({'TEST::MISSING',123,'_UNNAMED::_0x123'}) do
     assert(not pcall(N.bind,f.host,{name=name,source='https://example.invalid/documentation',args={}}))
@@ -640,6 +647,60 @@ end)
 test('Lua native watchdog expires hostility without a script frame',function()
   local m,f=boot({change=function(p) enableAgency(p);p.settings={witnessHostilityProbability=1} end})
   f.npcs={npc('a')};f.begin();f.nativeSweep(4000);eq(next(f.tasks),nil);eq(f.dispositions.a,nil)
+end)
+
+test('production authorizer rejects enabled profiles and user-confirmed offline claims',function()
+  local m,f=boot({productionAuthorization=true,change=function(p)
+    p.userConfirmedAuthorized=true;p.authorization={authorized=true,mode='offline_single_player'}
+    p.providers.world=function() error('must not query gameplay before host authorization') end
+  end})
+  f.frame(0);f.keys.P=true;f.frame(16)
+  eq(m.status().configured,false);eq(m.getCapabilities().executionAuthorized,false)
+  eq(f.count('request'),0);eq(f.count('animate'),0);eq(f.count('draw'),0);eq(f.count('fileAudio'),0);eq(f.count('block'),0)
+  eq(f.inputPolls,0)
+end)
+test('production symbolic native helper cannot use a user/profile claim as authorization',function()
+  local m,f=boot({productionAuthorization=true});local N=f.require('tal.native')
+  local call=N.bind(f.host,{name='TEST::KNOWN',source='https://example.invalid/documented-mock',args={}})
+  assert(not pcall(call,{}));eq(f.nativeCalls,0)
+end)
+for _,mode in ipairs({'online','unknown'}) do test('Lua '..mode..' transition permits only safe owned cleanup',function()
+  local m,f=boot();f.begin();local before=#f.calls;local polls=f.inputPolls;f.world.mode=mode;f.frame(300)
+  eq(f.inputPolls,polls)
+  eq(f.resourcesLeft(),0)
+  for i=before+1,#f.calls do local kind=f.calls[i].kind
+    assert(kind=='stopResource' or kind=='stopAnimation' or kind=='release',kind)
+  end
+  before=#f.calls;f.frame(316);eq(#f.calls,before)
+end) end
+for _,field in ipairs({'authorized','storyMode','capability','transitioning'}) do test('Lua live authorization field loss: '..field,function()
+  local m,f=boot();f.begin();local before=#f.calls;f.authorization[field]=field=='transitioning';f.frame(300)
+  eq(f.resourcesLeft(),0)
+  for i=before+1,#f.calls do local k=f.calls[i].kind;assert(k=='stopResource' or k=='stopAnimation' or k=='release',k) end
+end) end
+test('Lua authorization loss during drawing prevents the next native/effect call',function()
+  local m,f=boot({change=function(p,f,vh)
+    local original=vh.draw.line;vh.draw.line=function(...) original(...);f.authorization.capability=false end
+  end})
+  f.frame(0);f.keys.P=true;f.frame(16);f.keys.P=false;f.frame(32);f.frame(282)
+  eq(f.count('draw'),1);eq(f.count('nearby'),0);eq(f.resourcesLeft(),0)
+end)
+test('Lua unavailable cleanup authorization leaves finite resources pending instead of touching a new context',function()
+  local m,f=boot();f.begin();f.authorization.capability=false;f.authorization.cleanup=false
+  local before=#f.calls;f.frame(300);eq(#f.calls,before);eq(m.status().gameplay.state,'faulted')
+  f.authorization.cleanup=true;f.frame(316);eq(f.resourcesLeft(),0)
+end)
+test('Lua authorization revoked inside wanted read blocks the next provider dispatch',function()
+  local m,f=boot({change=function(p,f)
+    local original=p.providers.getWanted
+    p.providers.getWanted=function(...) local value=original(...);f.authorization.capability=false;return value end
+  end})
+  f.npcs={npc('cop',{role='police'})};f.begin();eq(f.count('wanted'),0);eq(f.wanted,0)
+end)
+test('Lua symbolic native mapper rejects a missing or replaced world scope',function()
+  local m,f=boot();local fn=f.require('tal.native').bind(f.host,
+    {name='TEST::KNOWN',source='https://example.invalid/documentation',args={}})
+  assert(not pcall(fn,{}));assert(not pcall(fn,{worldId='stale-world'}));eq(f.nativeCalls,0)
 end)
 print('SDK_TESTS passed='..passed..' failed='..failed)
 if failed>0 then os.exit(1) end

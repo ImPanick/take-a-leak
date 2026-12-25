@@ -16,6 +16,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools import installer as safe
+from tools import release_policy as release
 
 MOD = ROOT / 'adapters/vicehook016/mod'
 PREFIX = 'scripts/take-a-leak/'
@@ -31,13 +32,19 @@ SOURCES = {
     'tal/sdk016.lua': 'adapters/vicehook016/mod/tal/sdk016.lua',
     'tal/native.lua': 'adapters/vicehook016/mod/tal/native.lua',
     'tal/reactions.lua': 'adapters/vicehook016/mod/tal/reactions.lua',
+    'tal/authorization.lua': 'adapters/vicehook016/mod/tal/authorization.lua',
     'profile.lua': 'adapters/vicehook016/mod/profile.lua',
     'sdk.lock.json': 'adapters/vicehook016/sdk.lock.json',
     'README.md': 'adapters/vicehook016/README.md',
     'LICENSE': 'LICENSE',
+    'NOTICE.md': 'NOTICE.md',
+    'docs/RELEASE_POLICY.md': 'docs/RELEASE_POLICY.md',
+    'distribution/licenses.json': 'distribution/licenses.json',
 }
 LEGACY_SOURCES = {'main.lua','manifest.ini','tal/vicehook016.lua','sdk.lock.json','README.md','LICENSE'}
-PRE_HOSTILITY_SOURCES = set(SOURCES) - {'tal/reactions.lua'}
+PRE_HOSTILITY_SOURCES = LEGACY_SOURCES | {'profile.lua','tal/gameplay.lua','tal/input.lua','tal/sdk016.lua','tal/native.lua'}
+PRE_LEGAL_SOURCES = PRE_HOSTILITY_SOURCES | {'tal/reactions.lua'}
+PACKAGE_FILES = set(SOURCES) | {release.MANIFEST}
 
 
 def digest(data):
@@ -77,35 +84,17 @@ def build_package(output):
         if line not in manifest:
             raise safe.InstallError('Script manifest does not match the checked API')
     output = Path(output).absolute()
-    if output.exists():
-        raise safe.InstallError('Output already exists; choose a fresh artifact path')
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.comment = b'Experimental Lua gameplay. Target profile disabled by default. Not runtime validated.'
-        for name, data in sorted(payload.items()):
-            archive.writestr(PREFIX + name, data)
-    read_package(output)
-    return output
+    try:
+        return release.write_archive(ROOT, 'lua', output)
+    except release.PolicyError as error:
+        raise safe.InstallError(str(error)) from error
 
 
 def read_package(archive_path):
-    payload = {}
-    with zipfile.ZipFile(archive_path) as archive:
-        expected = {PREFIX + name for name in SOURCES}
-        names = archive.namelist()
-        if len(names) != len(set(names)) or set(names) != expected:
-            raise safe.InstallError('Package contains unexpected or duplicate paths')
-        for info in archive.infolist():
-            if info.file_size > 1024 * 1024 or ((info.external_attr >> 16) & 0o170000) == 0o120000:
-                raise safe.InstallError('Package link or oversized file refused')
-            name = info.filename[len(PREFIX):]
-            safe._relative(name)
-            payload[name] = archive.read(info)
-            payload[name].decode('utf-8')
-    lock = json.loads(payload['sdk.lock.json'])
-    if lock.get('playable') is not False or lock.get('checkedVersion') != '0.16.0':
-        raise safe.InstallError('Only the disabled pinned SDK package is supported')
-    return payload
+    try:
+        return release.verify_archive(ROOT, 'lua', archive_path)
+    except (release.PolicyError, zipfile.BadZipFile) as error:
+        raise safe.InstallError(str(error)) from error
 
 
 def stage(archive, root, *, mock=False, action='install', dry_run=False):
@@ -137,7 +126,7 @@ def stage(archive, root, *, mock=False, action='install', dry_run=False):
         owned_names = set(receipt.get('files', {}))
         if (receipt.get('owner') not in {OWNER, 'take-a-leak.vicehook016.readiness'} or
                 receipt.get('schemaVersion') not in {1, 2} or
-                owned_names not in [set(SOURCES), LEGACY_SOURCES, PRE_HOSTILITY_SOURCES]):
+                owned_names not in [PACKAGE_FILES, PRE_LEGAL_SOURCES, LEGACY_SOURCES, PRE_HOSTILITY_SOURCES]):
             raise safe.InstallError('Owned installation receipt mismatch')
         for name, expected in receipt['files'].items():
             data = safe._read(safe._inside(target, name))

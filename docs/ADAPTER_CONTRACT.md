@@ -76,3 +76,8 @@ Record the public runtime documentation, supported game/runtime versions, entryp
 ## Civilian encounter decisions (0.5)
 
 [The NPC reaction contract](NPC_REACTIONS.md) specifies 30% witness / 60% victim defaults, a single seeded actor roll, one hostile request per act by default, live event/agency facts, optional capability flags, scoped task/disposition ownership, finite expiry and cancellation. Unknown event/context facts must suppress NPC mutations. Native hostility and fleeing remain disabled without a verified legitimate mapping.
+
+
+## Approved execution authority
+
+No production authorizer is approved. `src/execution-authority.mjs` admits only explicitly registered authored in-memory mocks; an arbitrary API object, self-reported proof or user confirmation stays inert. The runtime adapter seam cannot approve a production runtime through configuration. Before adding one, implement/review a genuinely documented host query for authorized offline story-mode and safe scoped cleanup. Authorization is checked before input/host callbacks and again at effect dispatch, with world-generation matching. See [permanent release policy](RELEASE_POLICY.md).

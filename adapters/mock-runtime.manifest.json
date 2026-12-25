@@ -22,6 +22,8 @@
     "src/input-mapper.mjs",
     "src/game-api.d.ts",
     "adapters/runtime-adapter-template.mjs",
-    "LICENSE"
+    "LICENSE",
+    "src/execution-authority.mjs",
+    "NOTICE.md"
   ]
 }

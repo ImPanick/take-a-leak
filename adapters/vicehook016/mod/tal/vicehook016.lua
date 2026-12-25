@@ -2,6 +2,7 @@
 local Game=require("tal.gameplay")
 local Input=require("tal.input")
 local SDK=require("tal.sdk016")
+local Authorization=require("tal.authorization")
 local M={}
 local function copy(v)
   if type(v)~="table" then return v end
@@ -37,14 +38,18 @@ function M.start(vh,profile)
   end
   local function rawInput()
     local raw={key=false,cancel=false,pad=nil,available=false}
-    if not base.compatible or base.disposed or not mapper then return raw end
+    if not base.compatible or base.disposed or not mapper or Authorization.read(vh).allowed~=true then return raw end
     if SDK.available(vh,"key_down") then
-      local a,key=pcall(vh.key_down,mapper.key); local b,cancel=pcall(vh.key_down,mapper.cancelKey)
+      local a,key=pcall(vh.key_down,mapper.key)
+      if Authorization.read(vh).allowed~=true then return raw end
+      local b,cancel=pcall(vh.key_down,mapper.cancelKey)
       if a and b and type(key)=="boolean" and type(cancel)=="boolean" then
         raw.key,raw.cancel,raw.available=key,cancel,true
       end
     end
-    if SDK.available(vh,"pad") then local ok,pad=pcall(vh.pad); if ok and type(pad)=="table" then raw.pad=pad end end
+    if Authorization.read(vh).allowed==true and SDK.available(vh,"pad") then
+      local ok,pad=pcall(vh.pad); if ok and type(pad)=="table" then raw.pad=pad end
+    end
     return raw
   end
   local interface={status=status,dispose=stop,readRawInput=rawInput,
@@ -89,7 +94,8 @@ function M.start(vh,profile)
     base.frames=base.frames+1
     local w=api.readWorld(now); local raw=rawInput()
     lastInput=mapper:poll(raw,raw.available and base.configured and Game.blocked(w)==nil,function(key)
-      if not SDK.available(vh,"block_input") then return false end
+      local proof=Authorization.read(vh)
+      if proof.allowed~=true or proof.worldId~=w.worldId or not SDK.available(vh,"block_input") then return false end
       return pcall(vh.block_input,key)
     end)
     engine:tick(now,w,lastInput)

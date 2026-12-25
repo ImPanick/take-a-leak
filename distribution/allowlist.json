@@ -1,0 +1,485 @@
+{
+  "profiles": {
+    "lua": {
+      "files": {
+        "LICENSE": {
+          "kind": "license",
+          "license": "MIT",
+          "origin": "original",
+          "source": "LICENSE"
+        },
+        "NOTICE.md": {
+          "kind": "notice",
+          "license": "Notice",
+          "origin": "original",
+          "source": "NOTICE.md"
+        },
+        "README.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/README.md",
+          "transform": "mod-readme-links"
+        },
+        "distribution/licenses.json": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "distribution/licenses.json"
+        },
+        "docs/RELEASE_POLICY.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/RELEASE_POLICY.md"
+        },
+        "main.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/main.lua"
+        },
+        "manifest.ini": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/manifest.ini"
+        },
+        "profile.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/profile.lua"
+        },
+        "sdk.lock.json": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/sdk.lock.json"
+        },
+        "tal/authorization.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/authorization.lua"
+        },
+        "tal/gameplay.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/gameplay.lua"
+        },
+        "tal/input.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/input.lua"
+        },
+        "tal/native.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/native.lua"
+        },
+        "tal/reactions.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/reactions.lua"
+        },
+        "tal/sdk016.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/sdk016.lua"
+        },
+        "tal/vicehook016.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/vicehook016.lua"
+        }
+      },
+      "prefix": "scripts/take-a-leak/"
+    },
+    "source": {
+      "files": {
+        ".github/workflows/offline.yml": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": ".github/workflows/offline.yml"
+        },
+        ".gitignore": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": ".gitignore"
+        },
+        "LICENSE": {
+          "kind": "license",
+          "license": "MIT",
+          "origin": "original",
+          "source": "LICENSE"
+        },
+        "NOTICE.md": {
+          "kind": "notice",
+          "license": "Notice",
+          "origin": "original",
+          "source": "NOTICE.md"
+        },
+        "README.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "README.md"
+        },
+        "adapters/mock-game-api.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/mock-game-api.mjs"
+        },
+        "adapters/mock-runtime.manifest.json": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/mock-runtime.manifest.json"
+        },
+        "adapters/runtime-adapter-template.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/runtime-adapter-template.mjs"
+        },
+        "adapters/verified-runtime-manifests.json": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/verified-runtime-manifests.json"
+        },
+        "adapters/vicehook016/README.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/README.md"
+        },
+        "adapters/vicehook016/mod/main.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/main.lua"
+        },
+        "adapters/vicehook016/mod/manifest.ini": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/manifest.ini"
+        },
+        "adapters/vicehook016/mod/profile.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/profile.lua"
+        },
+        "adapters/vicehook016/mod/tal/authorization.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/authorization.lua"
+        },
+        "adapters/vicehook016/mod/tal/gameplay.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/gameplay.lua"
+        },
+        "adapters/vicehook016/mod/tal/input.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/input.lua"
+        },
+        "adapters/vicehook016/mod/tal/native.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/native.lua"
+        },
+        "adapters/vicehook016/mod/tal/reactions.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/reactions.lua"
+        },
+        "adapters/vicehook016/mod/tal/sdk016.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/sdk016.lua"
+        },
+        "adapters/vicehook016/mod/tal/vicehook016.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/mod/tal/vicehook016.lua"
+        },
+        "adapters/vicehook016/sdk.lock.json": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/sdk.lock.json"
+        },
+        "adapters/vicehook016/test/entrypoint_test.lua": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "adapters/vicehook016/test/entrypoint_test.lua"
+        },
+        "assets/banner.svg": {
+          "kind": "original-art",
+          "license": "MIT",
+          "origin": "original",
+          "source": "assets/banner.svg"
+        },
+        "assets/status-compatibility.svg": {
+          "kind": "original-art",
+          "license": "MIT",
+          "origin": "original",
+          "source": "assets/status-compatibility.svg"
+        },
+        "assets/status-experimental.svg": {
+          "kind": "original-art",
+          "license": "MIT",
+          "origin": "original",
+          "source": "assets/status-experimental.svg"
+        },
+        "assets/status-hook.svg": {
+          "kind": "original-art",
+          "license": "MIT",
+          "origin": "original",
+          "source": "assets/status-hook.svg"
+        },
+        "assets/status-single-player.svg": {
+          "kind": "original-art",
+          "license": "MIT",
+          "origin": "original",
+          "source": "assets/status-single-player.svg"
+        },
+        "distribution/allowlist.json": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "distribution/allowlist.json"
+        },
+        "distribution/licenses.json": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "distribution/licenses.json"
+        },
+        "docs/ADAPTER_CONTRACT.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/ADAPTER_CONTRACT.md"
+        },
+        "docs/COMPATIBILITY.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/COMPATIBILITY.md"
+        },
+        "docs/INSTALLER.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/INSTALLER.md"
+        },
+        "docs/LUA_GAMEPLAY.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/LUA_GAMEPLAY.md"
+        },
+        "docs/NPC_REACTIONS.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/NPC_REACTIONS.md"
+        },
+        "docs/PRESENTATION.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/PRESENTATION.md"
+        },
+        "docs/RELEASE_AUDIT.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/RELEASE_AUDIT.md"
+        },
+        "docs/RELEASE_POLICY.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/RELEASE_POLICY.md"
+        },
+        "docs/USER_GUIDE.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "docs/USER_GUIDE.md"
+        },
+        "examples/input-mapping-demo.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "examples/input-mapping-demo.mjs"
+        },
+        "examples/mock-demo.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "examples/mock-demo.mjs"
+        },
+        "package.json": {
+          "kind": "configuration",
+          "license": "MIT",
+          "origin": "original",
+          "source": "package.json"
+        },
+        "src/core.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "src/core.mjs"
+        },
+        "src/encounter-reactions.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "src/encounter-reactions.mjs"
+        },
+        "src/execution-authority.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "src/execution-authority.mjs"
+        },
+        "src/game-api.d.ts": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "src/game-api.d.ts"
+        },
+        "src/input-mapper.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "src/input-mapper.mjs"
+        },
+        "src/session-presentation.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "src/session-presentation.mjs"
+        },
+        "test/core.test.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "test/core.test.mjs"
+        },
+        "test/encounter-reactions.test.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "test/encounter-reactions.test.mjs"
+        },
+        "test/execution-authorization.test.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "test/execution-authorization.test.mjs"
+        },
+        "test/input-mapper.test.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "test/input-mapper.test.mjs"
+        },
+        "test/installer_test.py": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "test/installer_test.py"
+        },
+        "test/presentation.test.mjs": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "test/presentation.test.mjs"
+        },
+        "test/release_policy_test.py": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "test/release_policy_test.py"
+        },
+        "test/vicehook_sdk_test.py": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "test/vicehook_sdk_test.py"
+        },
+        "tools/bootstrap_lua.py": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "tools/bootstrap_lua.py"
+        },
+        "tools/installer.py": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "tools/installer.py"
+        },
+        "tools/package.py": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "tools/package.py"
+        },
+        "tools/release_policy.py": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "tools/release_policy.py"
+        },
+        "tools/validate.py": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "tools/validate.py"
+        },
+        "tools/vicehook_sdk.py": {
+          "kind": "source",
+          "license": "MIT",
+          "origin": "original",
+          "source": "tools/vicehook_sdk.py"
+        },
+        "validation/README.md": {
+          "kind": "documentation",
+          "license": "MIT",
+          "origin": "original",
+          "source": "validation/README.md"
+        }
+      },
+      "prefix": "take-a-leak/"
+    }
+  },
+  "project": "take-a-leak",
+  "schemaVersion": 1
+}

@@ -1,3 +1,13 @@
+# Authorization and release-policy validation
+
+The full offline pipeline passes **299 JavaScript/Python checks** (233 JavaScript and 66 Python), plus **166 Lua entry-point cases**. The same Lua cases also pass from the extracted script package: **465 distinct cases**, with packaged repetitions counted separately and no skipped cases. Both automatic mock demos complete with zero resources. No game or runner is loaded.
+
+The added checks reject profile/user claims as authorization, deny online/unknown/transitioning/revoked states before input consumption or new effects, test revocation between dispatches and permit only supported owned cleanup. Package tests reject missing attribution/notices, extra binaries/archives, traversal, links, changed content and forged manifests. Both deterministic profiles include `LICENSE`, `NOTICE.md` and per-file `PACKAGE_MANIFEST.json`; exact file inventories and licenses are reviewed under `distribution/`.
+
+Reproduce with `python3 tools/vicehook_sdk.py all --lua /path/to/lua --output /path/to/fresh-gameplay.zip`, then `python3 tools/package.py --output /path/to/fresh-source.zip`. Verify each with `tools/release_policy.py` using `--profile lua` or `--profile source`. The production authorizer remains absent and the target profile disabled; these are offline checks, not runtime validation. See [release policy](../docs/RELEASE_POLICY.md) and [legacy artifact review](../docs/RELEASE_AUDIT.md).
+
+Earlier evidence below is historical.
+
 # Civilian agency validation (0.5.0)
 
 The full offline pipeline passes **275 JavaScript/Python checks** (222 JavaScript and 53 Python), plus **154 Lua entry-point cases**. The same 154 Lua cases are repeated from the extracted package. That is **429 distinct cases**, with packaged repetitions reported separately. No cases are skipped.
@@ -44,4 +54,6 @@ The report records gameplay/input/presentation tests, mock-folder installation t
 
 Tests were executed on Linux using the Node/Python versions recorded in the report. Windows/macOS execution, native animation/effect appearance, voice playback, and all real game/runtime integration remain untested. A Windows reparse-point check is exercised through a platform-data fixture, not an actual Windows runtime.
 
-`MANIFEST.sha256` in the ZIP records the bytes of packaged files for integrity checking. Its checksums are not a signature, vendor authorization, or evidence of runtime compatibility.
+`PACKAGE_MANIFEST.json` now records each approved file's digest, size, license and origin. The package verifier compares these bytes against the trusted producing checkout. Digests are integrity checks, not signatures, vendor authorization or evidence of runtime compatibility. The historical counts above predate the release-policy and authorization checks; run the validation entry point for current results.
+
+> **Legal:** Independently developed, unofficial mod for authorized offline single-player use only. Original project code is [MIT-licensed](../LICENSE). ViceHook is a separately installed prerequisite; no game files, proprietary assets, loaders or circumvention tools are distributed. Rockstar Games and Take-Two retain their respective rights; no affiliation or endorsement. See [NOTICE.md](../NOTICE.md) for third-party attribution.

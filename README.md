@@ -24,3 +24,5 @@
 ## How to install it?
 
 **No playable release yet.** [Technical preview instructions](docs/LUA_GAMEPLAY.md) · [MIT license](LICENSE)
+
+> **Legal:** Independently developed, unofficial mod for authorized offline single-player use only. Original project code is [MIT-licensed](LICENSE). ViceHook is a separately installed prerequisite; no game files, proprietary assets, loaders or circumvention tools are distributed. Rockstar Games and Take-Two retain their respective rights; no affiliation or endorsement. See [NOTICE.md](NOTICE.md) for third-party attribution.
